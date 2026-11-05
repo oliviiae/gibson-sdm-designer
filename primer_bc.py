@@ -1,70 +1,26 @@
 """
-Part 4 — Primer B / C boundaries and overlap region.
+Part 4: where primers B and C start and stop, and the overlap they share.
 
-Public API
-----------
-find_bc_overlap(seq, overlap_start_pos, min_len, tm_range)
-    Scan forward from overlap_start_pos for the shortest window (≥ min_len) whose
-    Tm sits in tm_range on both the forward strand and its reverse complement.
-    (With the Wallace sum rule the two values are always identical because RC
-    preserves base composition.  Both are checked explicitly so this function
-    remains correct if the Tm rule is ever upgraded.)
+Primer B pairs with A to make fragment "ab". A primes forward, so B sits
+at the far end and has to prime back towards it, which makes B the
+reverse complement of its stretch of template. Primer C pairs with D to
+make fragment "cd", sits at the near end and primes forward, so it is the
+template sequence as-is.
 
-design_bc_primers(mutated_seq, changed_positions, tm_range, min_overlap)
-    Full Part-4 pipeline.  Returns a PrimerBCResult dataclass.
+The two fragments are joined by the overlap they share, which carries the
+mutation.
 
-PrimerBCResult fields
----------------------
-b_start, b_end      0-based half-open indices of primer B's template-strand
-                    span in mutated_seq (NOT the oligo's own orientation)
-c_start, c_end      0-based half-open indices of primer C's template-strand span
-primer_b            sequence of primer B  (5'→3', antisense — ready to order).
-                    Primer B pairs with primer A to amplify fragment "ab";
-                    since A anneals as the forward primer, B — sitting at the
-                    fragment's far (downstream-in-sense-coordinates) end —
-                    must be the reverse primer that closes the product back
-                    toward A, so its oligo is the reverse complement of the
-                    template-strand span [b_start, b_end).
-primer_b_fwd        template-strand sequence of primer B's span (diagnostic)
-primer_c            sequence of primer C  (5'→3', sense strand — ready to
-                    order). Primer C pairs with primer D to amplify fragment
-                    "cd"; since it sits at the fragment's near (upstream)
-                    end and primes synthesis forward toward D, it is the
-                    forward primer and needs no reverse-complementing.
-overlap_seq         the shared sequence
-overlap_start       0-based start of overlap in mutated_seq
-overlap_end         0-based end   of overlap in mutated_seq (exclusive)
-tm_b                Wallace Tm of primer B (orientation-invariant, so the
-                    same value whether measured on the oligo or its
-                    template-strand span). Usually == overlap Tm, since the
-                    overlap search tries starting exactly at b_start first —
-                    but may differ slightly if the overlap had to start a
-                    few bases later to satisfy the G/C-terminus + Tm-range
-                    constraints together (primer B's start never moves).
-tm_c_full           Wallace Tm of full primer C  (overlap + downstream annealing)
-tm_c_anneal         Wallace Tm of primer C's actual priming region: the clean,
-                    mismatch-free stretch AFTER the last actually-mutated
-                    nucleotide within primer C's span, through c_end. This is
-                    what determines whether primer C's 3' end (its own true
-                    3' terminus, since C reads in the same direction as the
-                    template) can stably anneal and extend — mismatches
-                    nearer primer C's 5' end are tolerated, but the clean 3'
-                    stretch is what actually primes. NOT simply "past the
-                    overlap": the overlap can extend past the last mutated
-                    base to satisfy its own Tm/G-C-terminus requirements, so
-                    the last mutated position and the overlap's end are
-                    usually different points.
-tm_b_full           Wallace Tm of full primer B  (upstream annealing + overlap)
-tm_b_anneal         Wallace Tm of primer B's actual priming region: the
-                    clean, mismatch-free stretch from b_start up to (not
-                    including) the first actually-mutated nucleotide within
-                    primer B's span. Symmetric to tm_c_anneal — primer B is
-                    the reverse complement of its template-strand span, so
-                    its own true 3' terminus corresponds to the template's
-                    b_start end, and this is the clean stretch leading up to
-                    that terminus.
-tm_overlap_fwd      Wallace Tm of overlap on forward strand
-tm_overlap_rc       Wallace Tm of overlap on reverse strand (always == fwd)
+About the Tm fields on PrimerBCResult: tm_b and tm_c_full are for the
+whole oligo, while tm_b_anneal and tm_c_anneal cover only the priming
+region, meaning the clean run of bases either side of the outermost
+mutation. That clean run is what has to anneal to template; mismatches
+further back are tolerated. Note it is not the same as "past the
+overlap", since the overlap often reaches beyond the last mutated base to
+meet its own Tm and G/C requirements.
+
+Wallace Tm is the same forwards and reverse-complemented, because
+reverse-complementing preserves base composition, so tm_overlap_fwd and
+tm_overlap_rc always agree. Both are kept in case the Tm rule changes.
 """
 
 from dataclasses import dataclass
@@ -75,24 +31,20 @@ from tm_utils import simple_tm, walk_to_tm
 
 @dataclass
 class PrimerBCResult:
-    # Primer B (antisense/reverse; pairs with primer A for fragment "ab".
-    # primer_b is the reverse complement of the template-strand span — the
-    # actual oligo to order.)
+    # Primer B: reverse primer, pairs with A for fragment "ab".
     b_start: int
     b_end: int
-    primer_b: str          # reverse complement — the actual oligo
-    primer_b_fwd: str      # template-strand span (for position reference)
-    tm_b: float             # Tm of the complete primer B (upstream annealing + overlap)
-    tm_b_anneal: float      # Tm of the unique annealing region [b_start, overlap_start)
+    primer_b: str          # the oligo to order, reverse complemented
+    primer_b_fwd: str      # same span read off the template, for positions
+    tm_b: float            # whole oligo
+    tm_b_anneal: float     # priming region only
 
-    # Primer C (sense/forward; pairs with primer D for fragment "cd".
-    # primer_c is the template-strand span itself, unmodified — no reverse
-    # complement needed since it primes forward.)
-    c_start: int          # start on forward strand (= overlap_start)
-    c_end: int            # end on forward strand (exclusive)
-    primer_c: str          # sense strand — the actual oligo
-    tm_c_full: float      # Tm of the complete primer C (overlap + annealing tail)
-    tm_c_anneal: float    # Tm of the unique annealing region [overlap_end, c_end)
+    # Primer C: forward primer, pairs with D for fragment "cd".
+    c_start: int           # same as overlap_start
+    c_end: int             # exclusive
+    primer_c: str          # the oligo to order, template sequence as-is
+    tm_c_full: float       # whole oligo
+    tm_c_anneal: float     # priming region only
 
     # Overlap
     overlap_start: int
@@ -101,17 +53,12 @@ class PrimerBCResult:
     tm_overlap_fwd: float
     tm_overlap_rc: float
 
-    # False when no overlap window could both start at or before and end
-    # past the mutation, so the overlap sits entirely downstream of it and
-    # only primer B carries the mutation. The design still produces the
-    # right construct (fragment "ab" supplies the mutated base), but it
-    # departs from the usual layout and leaves primer C a plain wild-type
-    # primer, so the pipeline warns.
+    # False when no window could start before the mutation and end after
+    # it, leaving the overlap downstream so only primer B carries the
+    # mutation. The construct still comes out right, since fragment "ab"
+    # supplies the mutated base, but primer C ends up plain wild type.
+    # The pipeline warns when this happens.
     mutation_in_overlap: bool = True
-
-
-# ---------------------------------------------------------------------------
-
 def find_bc_overlap(
     seq: str,
     search_from: int,
@@ -124,45 +71,34 @@ def find_bc_overlap(
     c_end: int | None = None,
 ) -> tuple[str, int, int, float, float]:
     """
-    Find the overlap region shared by primers B and C.
+    Find the overlap shared by primers B and C.
 
-    Per protocol: the overlap must (a) start AND end on a G/C base,
-    (b) have Tm in tm_range on both strands, (c) be ≥ min_len, and
-    (d) cover the mutated base(s): the window must END past must_cover (the
-    last mutated position, 0-based) AND START at or before must_cover_from
-    (the first mutated position). Both halves matter — the overlap is the
-    region primers B and C share, so a window that ends past the mutation
-    but starts after it leaves the mutation out of primer C entirely.
+    The protocol asks for a window that starts and ends on a G or C, has
+    its Tm in range on both strands, is at least min_len long, and covers
+    the mutation. Covering it means starting at or before must_cover_from,
+    the first mutated base, and ending past must_cover, the last one.
+    Both halves matter: since the overlap is what B and C share, a window
+    that ends past the mutation but starts after it leaves the mutation
+    out of primer C altogether.
 
-    The overlap's start does not have to be exactly search_from (= primer
-    B's start) — only its *end* has to match primer B's end. So this tries
-    start = search_from first (the common case, since search_from already
-    landed on a G/C base by construction), then slides the start forward one
-    base at a time (up to max_start_shift bases) if no valid end can be
-    found from that start, since the G/C-start requirement plus the
-    G/C-end + Tm-range requirement together can be unsatisfiable from a
-    single fixed start position.
+    Only the overlap's end has to line up with primer B's end, so the
+    start can move. We try search_from first, which is already on a G or C,
+    then slide right one base at a time up to max_start_shift, because a
+    G/C start, a G/C end and an in-range Tm cannot always be satisfied
+    from one fixed starting point.
 
-    c_end (optional): primer C's end position (from design_bc_primers'
-    independent walk). When given, every qualifying window is considered —
-    not just the first found — and the one minimizing the length difference
-    between primer B (search_from to the overlap's end) and primer C (the
-    overlap's start to c_end) is returned. A longer primer anneals less
-    specifically and has more chance of priming a wrong region of the
-    template, so this keeps B and C as evenly matched in length as possible
-    rather than defaulting to the shortest/leftmost valid overlap, which
-    tends to make B very short and C very long (or vice versa). When c_end
-    is omitted, the original first-match behavior is used unchanged.
+    Passing c_end turns on length balancing: every valid window is
+    considered and the one that makes B and C closest in length wins.
+    Without it the first match is taken, which tends to leave one primer
+    short and the other long, and a long primer is likelier to prime
+    somewhere it shouldn't.
 
-    Returns (overlap_seq, start, end, tm_fwd, tm_rc).
-    Raises RuntimeError if no qualifying window is found.
+    Returns (overlap_seq, start, end, tm_fwd, tm_rc), or raises
+    RuntimeError if nothing qualifies.
 
-    Note: with the Wallace sum rule Tm(forward) == Tm(RC) for any sequence,
-    because reverse-complementation swaps A↔T and G↔C, leaving base counts
-    unchanged. Both are still checked for forward-compatibility. Likewise,
-    reverse-complementing swaps and reverses the terminal bases, so a window
-    whose forward strand starts and ends in G/C automatically satisfies the
-    same requirement on the RC strand — no separate check needed there.
+    A window that starts and ends on G/C does so on the reverse strand
+    too, and its Tm is the same there, so neither needs checking twice.
+
     """
     seq = seq.upper()
     tm_lo, tm_hi = tm_range
@@ -217,57 +153,39 @@ def design_bc_primers(
     original_seq: str | None = None,
 ) -> PrimerBCResult:
     """
-    Design primers B and C for Gibson.
+    Design primers B and C.
 
-    Parameters
-    ----------
-    mutated_seq       Full mutated DNA sequence (sense strand, 5'→3').
-    changed_positions 0-based absolute positions of mutated nucleotides
-                      (from find_codon_and_mutate) — used only to anchor the
-                      b_start/c_end walks (Step 1/2 below), which are
-                      protocol-mandated to start from the target mutation's
-                      own position regardless of any other edit nearby.
-    tm_range          Target Tm window in °C (Wallace rule).
-    min_overlap       Minimum overlap length in bp (default 16).
-    original_seq      The unmutated (wild-type) sequence, same length and
-                      coordinates as mutated_seq. When given, primer B/C's
-                      "anneal" Tm is computed from the ACTUAL mismatched
-                      positions (a direct diff against wild type, so it
-                      correctly accounts for a silent diagnostic mutation
-                      too, not just the target mutation in changed_positions)
-                      rather than from the overlap's boundary. When omitted,
-                      falls back to the overlap-boundary approximation.
+    mutated_seq is the whole sequence with the mutation in it.
+    changed_positions holds the mutated bases, and anchors the two walks
+    below. tm_range is the Wallace Tm window, min_overlap the shortest
+    overlap allowed.
 
-    Design logic
-    ------------
-    1. Walk 5' from the first mutated base to find primer B's start:
-       accumulate Tm leftward until in tm_range AND on a G/C.
+    Pass original_seq, the wild-type sequence in the same coordinates, to
+    get the priming Tms measured from a real diff against wild type. That
+    picks up a silent diagnostic mutation as well as the target one.
+    Without it the overlap boundary is used instead, which is only an
+    approximation.
 
-    2. Walk 3' from the last mutated base to find primer C's end:
-       accumulate Tm rightward until in tm_range AND on a G/C.
+    How it works:
 
-    3. Find the overlap: window ≥ min_overlap, starting on a G/C at or after
-       b_start and ending on a G/C, covering the mutation, whose forward-
-       strand AND reverse-complement Tm are both in tm_range.
-
-    4. Primer B = RC of mutated_seq[b_start : overlap_end]  (antisense, 5'→3')
-       — B pairs with primer A to amplify fragment "ab"; sitting at that
-       fragment's far end, it must be the reverse primer that closes the
-       product back toward A.
-       Primer C = mutated_seq[overlap_start : c_end]  (sense, 5'→3')
-       — C pairs with primer D to amplify fragment "cd"; sitting at that
-       fragment's near end, it primes forward toward D and needs no
-       reverse-complementing.
+    1. Walk left from the first changed base until the Tm is in range and
+       we are on a G or C. That is primer B's start.
+    2. Walk right from the last changed base the same way for primer C's
+       end.
+    3. Find an overlap covering the mutation, at least min_overlap long,
+       G/C at both ends, Tm in range.
+    4. Primer B is the reverse complement of b_start to overlap_end.
+       Primer C is overlap_start to c_end, as-is.
     """
     mutated_seq = mutated_seq.upper()
     first_mut = min(changed_positions)
     last_mut  = max(changed_positions)
 
-    # The B/C walks must start past EVERY changed base — including a silent
-    # diagnostic mutation, which isn't in changed_positions — or the clean
-    # priming stretch after it can fall short of tm_range (e.g. primer C
-    # walked to 50°C from the target mutation, but only 36°C of it lies
-    # past a silent change a few bases further on).
+    # Both walks have to start beyond every changed base, including a
+    # silent diagnostic mutation, which never appears in changed_positions.
+    # Otherwise the clean stretch that actually primes can fall short: walk
+    # from the target mutation and you might read 50C, while only 36C of it
+    # lies past a silent change sitting a few bases further along.
     walk_first, walk_last = first_mut, last_mut
     if original_seq is not None:
         diffs = [
@@ -278,10 +196,9 @@ def design_bc_primers(
             walk_first = min(walk_first, diffs[0])
             walk_last = max(walk_last, diffs[-1])
 
-    # --- Step 1: B start (walk 5') -------------------------------------------
-    # Protocol: "starting right before the first change... upstream" — the
-    # walk's anchor is the base immediately 5' of the first mutated
-    # nucleotide, not the mutated base itself.
+    # Step 1: primer B's start. The protocol says to begin right before
+    # the first change, so the anchor is the base next to it, not the
+    # mutated base.
     b_anchor = max(0, walk_first - 1)
     _, b_start, _, _ = walk_to_tm(
         mutated_seq,
@@ -291,10 +208,8 @@ def design_bc_primers(
         must_end_gc=True,
     )
 
-    # --- Step 2: C end (walk 3') ----------------------------------------------
-    # Protocol: "starting right after the last change... downstream" — the
-    # walk's anchor is the base immediately 3' of the last mutated
-    # nucleotide, not the mutated base itself.
+    # Step 2: primer C's end, the mirror of step 1, anchored on the base
+    # just after the last change.
     c_anchor = min(len(mutated_seq) - 1, walk_last + 1)
     _, _, c_end, _ = walk_to_tm(
         mutated_seq,
@@ -304,11 +219,9 @@ def design_bc_primers(
         must_end_gc=True,
     )
 
-    # --- Step 3: overlap region -----------------------------------------------
-    # The overlap must start on a G/C at or after b_start, end on a G/C,
-    # cover the mutation (through last_mut), and have Tm in range on both
-    # strands. Its start need not be exactly b_start — only its end has to
-    # coincide with primer B's end.
+    # Step 3: the overlap. It has to start on a G or C at or after
+    # b_start, end on one, cover the mutation and have its Tm in range.
+    # Only its end has to line up with primer B's; the start can move.
     kw = dict(search_from=b_start, must_cover=last_mut, min_len=min_overlap,
               tm_range=tm_range, c_end=c_end)
     mutation_in_overlap = True
@@ -317,29 +230,20 @@ def design_bc_primers(
             mutated_seq, must_cover_from=first_mut, **kw
         )
     except RuntimeError:
-        # No window satisfies G/C ends + Tm range while also starting at or
-        # before the mutation. Rather than fail outright, fall back to a
-        # window that only ends past it — still a workable design, flagged
-        # so the caller can warn.
+        # Nothing satisfies G/C ends and the Tm range while also starting
+        # before the mutation. Take a window that only ends past it rather
+        # than giving up: still workable, and flagged so the caller warns.
         overlap_seq, ov_start, ov_end, tm_ov_fwd, tm_ov_rc = find_bc_overlap(
             mutated_seq, **kw
         )
         mutation_in_overlap = False
 
-    # c_end was walked independently, before the overlap was known — from
-    # c_anchor (right after the last mutated base), not from wherever the
-    # overlap actually ends up starting. Usually the overlap starts at (or
-    # very near) b_start and this is fine. But find_bc_overlap can slide the
-    # overlap's start considerably further right (up to max_start_shift) when
-    # local sequence composition near b_start won't support a valid G/C-
-    # terminated, in-range-Tm window — and when it does, the overlap can end
-    # up extending past the independently-computed c_end, leaving primer C
-    # with zero unique annealing bases: it wouldn't actually bind fresh
-    # template, and couldn't function as a real primer. Rather than failing
-    # outright here (this was previously a hard error, even though the
-    # mutation itself is perfectly designable), re-walk c_end starting from
-    # the overlap's actual end — the same Tm/G-C walk, just anchored where
-    # primer C's unique region would really begin.
+    # c_end was worked out before we knew where the overlap would start.
+    # That is usually fine, but when the sequence near b_start can't
+    # support a valid window the overlap start slides right, and it can
+    # end up past c_end. Primer C would then have no unique bases at all
+    # and could never prime. Walk c_end again from where the overlap
+    # really ends instead of failing.
     if ov_end >= c_end:
         _, _, c_end, _ = walk_to_tm(
             mutated_seq,
@@ -357,37 +261,26 @@ def design_bc_primers(
                 f"may not have enough sequence left downstream."
             )
 
-    # --- Step 4: build primer sequences --------------------------------------
-    # Primer B pairs with A for fragment "ab" and sits at that fragment's far
-    # end, so it must be the reverse primer that closes the product back
-    # toward A — its oligo is the reverse complement of the template-strand
-    # span. Primer C pairs with D for fragment "cd" and sits at that
-    # fragment's near end, priming forward toward D, so it needs no
-    # reverse-complementing. (Tm is orientation-invariant under the Wallace
-    # rule, so tm_b's value is identical whether measured on primer_b or
-    # primer_b_fwd.)
-    primer_b_fwd = mutated_seq[b_start:ov_end]           # template-strand span
-    primer_b     = str(Seq(primer_b_fwd).reverse_complement())  # antisense oligo
-    primer_c     = mutated_seq[ov_start:c_end]           # sense oligo, unmodified
+    # Step 4: the oligos themselves. B primes back towards A, so it is
+    # reverse complemented; C primes forward towards D, so it is not.
+    primer_b_fwd = mutated_seq[b_start:ov_end]           # as read off the template
+    primer_b     = str(Seq(primer_b_fwd).reverse_complement())
+    primer_c     = mutated_seq[ov_start:c_end]
 
-    # Priming ("anneal") Tm: the clean, mismatch-free stretch nearest each
-    # primer's own true 3' terminus — for B that's the template-coordinate
-    # low end (b_start side, since B is reverse-complemented), for C the
-    # high end (c_end side). When original_seq is available, find the
-    # actual mismatched positions directly (covers the target mutation AND
-    # any silent diagnostic mutation baked into this same span); otherwise
-    # fall back to the overlap boundary as an approximation.
+    # The priming Tm covers the clean stretch at each primer's own 3' end:
+    # the b_start side for B, since it is reverse complemented, and the
+    # c_end side for C. With original_seq we can find the mismatches by
+    # diffing, which catches a silent diagnostic mutation too. Without it,
+    # fall back to the overlap boundary.
     if original_seq is not None:
         original_seq = original_seq.upper()
         b_mismatches = [
             i for i in range(b_start, ov_end)
             if i < len(original_seq) and mutated_seq[i] != original_seq[i]
         ]
-        # If there's no mismatch anywhere in B's span at all (e.g. the
-        # mutation and any silent mutation both happen to land entirely
-        # within C's side instead), the whole primer is a clean match —
-        # the "priming region" is then the full span, not an arbitrary
-        # partial exclusion.
+        # With no mismatch anywhere in B's span, which happens when every
+        # change lands on C's side, the whole primer matches and the
+        # priming region is its full length.
         b_anneal_end = min(b_mismatches) if b_mismatches else ov_end
         c_mismatches = [
             i for i in range(ov_start, c_end)

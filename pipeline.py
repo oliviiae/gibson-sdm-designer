@@ -1,15 +1,13 @@
 """
-Part 7a — Unified pipeline function.
+Part 7a: the whole pipeline in one call.
 
-design_mutation_primers(sequence, orf_start, target_position, original_aa, new_aa, ...)
-    Runs Parts 1-6 in order and returns a PipelineResult dataclass.
+design_mutation_primers runs Parts 1 to 6 in order and hands back a
+PipelineResult.
 
-Failure modes are collected into PipelineResult.errors rather than raised,
-so the caller (CLI or notebook) can decide how to present them.
-
-Recoverable warnings (e.g. no diagnostic site, no flanking sites for one
-primer) are stored in PipelineResult.warnings and the pipeline continues
-with graceful degradation.
+Nothing is raised at the caller. Failures land in PipelineResult.errors,
+and anything the design can work around, such as finding no diagnostic
+site or no flanking site on one side, becomes a warning and the run
+carries on.
 """
 
 from __future__ import annotations
@@ -36,9 +34,7 @@ from assembly import (
 )
 
 
-# ---------------------------------------------------------------------------
 # Structured result
-# ---------------------------------------------------------------------------
 
 @dataclass
 class PrimerInfo:
@@ -64,15 +60,15 @@ class DiagnosticInfo:
     silent_changes: int | None = None
     # A unique site (the enzyme cuts nowhere else) gives a simple cut/no-cut
     # readout. False means the enzyme already cuts the construct elsewhere
-    # and the diagnostic is read from the BAND PATTERN instead — still
-    # perfectly usable, and preferred when it costs fewer nucleotide changes.
+    # and the diagnostic is read from the band pattern instead. Still
+    # perfectly usable, and better when it costs fewer changes.
     site_unique: bool = True
     wt_site_count: int = 0
 
 
 @dataclass
 class PipelineResult:
-    # ── Input echo ────────────────────────────────────────────────────────
+    # Input echo
     mutation_label: str          # e.g. "K15E", or "K15E + R255A" for a combined mutation
     orf_start: int
     original_codon: str          # " / "-joined for multiple mutations
@@ -81,14 +77,14 @@ class PipelineResult:
     orf_start_detected: int = 0       # the orf_start actually used (auto or supplied)
     mutation_nt_position: int = 0     # 0-based nucleotide position of first changed base
 
-    # ── Structured per-mutation detail (length 1 for a single mutation) ────
+    # Structured per-mutation detail (length 1 for a single mutation)
     mutation_positions: list[int] = field(default_factory=list)
     original_aas: list[str] = field(default_factory=list)
     new_aas: list[str] = field(default_factory=list)
     original_codons: list[str] = field(default_factory=list)
     new_codons: list[str] = field(default_factory=list)
 
-    # ── Primers ───────────────────────────────────────────────────────────
+    # Primers
     primer_A: PrimerInfo | None = None
     primer_B: PrimerInfo | None = None
     primer_C: PrimerInfo | None = None
@@ -96,51 +92,48 @@ class PipelineResult:
     overlap_seq: str = ""
     overlap_tm: float = 0.0
 
-    # ── Diagnostic restriction site ───────────────────────────────────────
+    # Diagnostic restriction site
     diagnostic: DiagnosticInfo | None = None
 
-    # ── Full cutting-pattern diff: every NEB enzyme gained/lost anywhere in
-    #    the construct by the mutation (not just the one picked as the
-    #    diagnostic) — {"gained": {enzyme: [1-based positions in mutated
-    #    seq]}, "lost": {enzyme: [1-based positions in wild-type seq]}}
+    # Every enzyme gained or lost anywhere in the construct, not only the
+    # one chosen as the diagnostic. Gained positions are in the mutant,
+    # lost ones in wild type, both 1-based.
     cut_site_diff: dict = field(default_factory=lambda: {"gained": {}, "lost": {}})
 
-    # ── Predicted gel bands for the diagnostic enzyme, whole-construct
-    #    digest (bp, largest first) — what the diagnostic digest is actually
-    #    expected to look like on a gel, wild type vs mutant. Assumes
-    #    circular plasmid topology (the normal case for a cloning vector);
-    #    empty if there's no diagnostic enzyme.
+    # What the diagnostic digest should look like on a gel, wild type
+    # against mutant, largest band first. Assumes a circular plasmid.
+    # Empty when there is no diagnostic enzyme.
     wt_gel_bands: list[int] = field(default_factory=list)
     mutant_gel_bands: list[int] = field(default_factory=list)
 
-    # ── Fragment sizes ────────────────────────────────────────────────────
+    # Fragment sizes
     frag_ab_bp: int = 0
     frag_cd_bp: int = 0
     frag_ad_bp: int = 0    # total assembled product
 
-    # ── Fragment sequences (5'→3', sense strand) ────────────────────────────
+    # Fragment sequences (5'→3', sense strand)
     frag_ab_seq: str = ""
     frag_cd_seq: str = ""
     frag_ad_seq: str = ""  # the full assembled PCR product
 
-    # ── Full mutated construct (5'→3', includes any silent mutation too) ───
+    # Full mutated construct (5'→3', includes any silent mutation too)
     mutated_sequence: str = ""
     original_sequence: str = ""  # the input construct, unmodified (wild type)
 
-    # ── Verification ──────────────────────────────────────────────────────
+    # Verification
     translation_passed: bool | None = None
     restriction_passed: bool | None = None
     overall_passed: bool | None = None
     translation_detail: str = ""
     restriction_detail: str = ""
 
-    # ── Internals (kept for downstream use / debugging) ───────────────────
+    # Internals (kept for downstream use / debugging)
     report: VerificationReport | None = None
     bc_result: PrimerBCResult | None = None
     ad_result_a: FlankingPrimerResult | None = None
     ad_result_d: FlankingPrimerResult | None = None
 
-    # ── Status ────────────────────────────────────────────────────────────
+    # Status
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -153,9 +146,7 @@ class PipelineResult:
         )
 
 
-# ---------------------------------------------------------------------------
 # Mutation-label parser
-# ---------------------------------------------------------------------------
 
 _MUTATION_RE = re.compile(
     r"^([A-Z\*])(\d+)([A-Z\*])$",
@@ -198,9 +189,7 @@ def parse_mutation_labels(label: str) -> list[tuple[str, int, str]]:
     return mutations
 
 
-# ---------------------------------------------------------------------------
 # ORF auto-detection and position finding
-# ---------------------------------------------------------------------------
 
 def find_all_positions(
     sequence: str,
@@ -256,9 +245,7 @@ def find_orf_start(
     return candidates
 
 
-# ---------------------------------------------------------------------------
 # Graceful error helpers
-# ---------------------------------------------------------------------------
 
 class _PipelineError(Exception):
     """Raised internally to abort the pipeline on a fatal error."""
@@ -268,30 +255,25 @@ def _locate_user_primer(
     working_seq: str, primer_seq: str, label: str, min_anneal: int = 12,
 ) -> tuple[int, int, str, str | None]:
     """
-    Find a user-supplied primer A/D sequence within working_seq.
+    Locate a primer A or D sequence the user supplied.
 
-    Tries an exact full-length match first — the sequence as given, then its
-    reverse complement, since a user might paste either orientation. If
-    neither matches exactly, falls back to tolerating a non-annealing tail:
-    real primers routinely carry extra 5' bases (a restriction site for
-    downstream cloning, a few "clamp" bases) that were never part of the
-    template and so can never appear in an exact match. Only the primer's
-    3' end has to actually anneal to prime PCR, so a tail is tolerated by
-    matching progressively shorter windows of the primer down to min_anneal
-    bp, requiring the match to always include the true 3' end:
-      - primer A is the forward primer: a 5' tail sits at the FRONT of the
-        oligo as typed, so the anneal-only region is its trailing SUFFIX.
-      - primer D is the reverse primer: a 5' tail (in D's own 5'→3' reading
-        direction) ends up trailing at the END of its reverse complement,
-        so the anneal-only region is the reverse complement's leading
-        PREFIX.
+    Tries an exact match first, in both orientations, since either could
+    have been pasted. Failing that, it allows a non-annealing tail: real
+    primers often carry extra 5' bases, a restriction site or a few clamp
+    bases, which were never on the template and so cannot match. Only the
+    3' end has to anneal, so progressively shorter windows are tried down
+    to min_anneal, always keeping the true 3' end.
 
-    Returns (start, end, seq_as_stored, tail_note) — start/end describe the
-    template-strand span of just the annealing region (needed for fragment
-    position math and Tm); seq_as_stored is the oligo to display, exactly as
-    the user typed it (tail included) when a tail was detected, otherwise
-    the correctly-oriented oligo re-derived from the template span; tail_note
-    is None for an exact match, or a description of the stripped tail.
+    Primer A is the forward primer, so a 5' tail sits at the front of the
+    oligo and the annealing part is its suffix. Primer D is the reverse
+    primer, so its tail ends up at the back of the reverse complement and
+    the annealing part is that prefix.
+
+    Returns (start, end, seq_as_stored, tail_note). start and end cover
+    only the annealing region on the template. seq_as_stored is what to
+    display: the user's own text when a tail was found, otherwise the
+    oligo rebuilt from the template. tail_note describes the tail, or is
+    None for an exact match.
     """
     primer_seq = primer_seq.upper().strip()
     if not primer_seq:
@@ -319,7 +301,7 @@ def _locate_user_primer(
             f"construct. Supply a longer, unique primer sequence."
         )
 
-    # No exact match — try tolerating a non-annealing tail on the
+    # No exact match, so try tolerating a non-annealing tail on the
     # assumption the user pasted the correct orientation for this primer's
     # role (a tail combined with the WRONG orientation isn't handled; that
     # falls through to the final error below).
@@ -336,7 +318,7 @@ def _locate_user_primer(
             f"a {tail_len} bp non-annealing tail was detected and is not "
             f"modeled in the assembled/verified product"
         )
-        # seq_as_stored is exactly what the user typed — that's the real
+        # seq_as_stored is exactly what the user typed, which is the real
         # oligo to order, tail included.
         return start, end, primer_seq, tail_note
 
@@ -368,34 +350,27 @@ def list_diagnostic_choices(
     min_overlap: int = 16,
 ) -> list[dict]:
     """
-    Enumerate every globally-unique diagnostic restriction-site option
-    available for a single point mutation, instead of just the one
-    design_mutation_primers() would auto-pick. Covers:
-      - every synonymous codon at the mutation site itself (aa_distance 0)
-      - every 1-codon silent mutation within max_aa_distance amino acids of
-        the mutation (aa_distance 1..max_aa_distance)
+    List every diagnostic enzyme available for a single point mutation,
+    rather than only the one design_mutation_primers would settle on.
 
-    Does not run primer design — this is a cheap pre-scan so a caller (e.g.
-    the UI) can show the available enzymes and let the user pick one before
-    paying for a full design. Pass the chosen enzyme's "enzyme" value as
-    preferred_diagnostic_enzyme to design_mutation_primers() to get the full
-    design built around that specific choice. A choice found here can still
-    fail to survive that full design in rare cases (e.g. a silent mutation
-    near the mutation codon shifts primer B/C's boundary enough that the
-    site falls outside either primer) — design_mutation_primers() reports
-    that as a warning rather than silently substituting another enzyme.
+    Covers every codon for the new amino acid at the mutation site itself,
+    and every one-codon silent mutation within max_aa_distance of it.
 
-    Returns a list of dicts, one per distinct enzyme (the best — closest,
-    fewest-change — route to each is kept if more than one route reaches the
-    same enzyme), sorted by (aa_distance, changes, enzyme):
-      enzyme, effect ('gained'/'lost'), source ('mutation'/'silent_mutation'),
-      changes (nt changes in the altered codon), aa_distance (0 for the
-      mutation site itself), new_codon (source == 'mutation' only),
-      silent_aa_index/silent_original_codon/silent_new_codon
-      (source == 'silent_mutation' only), methylation (list of Dam/Dcm
-      motifs overlapping the site — see methylation_overlaps).
-    Silent options whose site would fall outside primer B/C once the
-    primers are redesigned around it are left out.
+    This runs no primer design, so it is cheap enough to show the user a
+    menu before committing to a full design. Feed the chosen enzyme back
+    in as preferred_diagnostic_enzyme to build the design around it. A
+    choice can occasionally fail there anyway, when applying a silent
+    mutation shifts primer B/C enough that the site falls outside both
+    primers; design_mutation_primers warns about that rather than quietly
+    swapping in a different enzyme.
+
+    One entry per enzyme, keeping its closest and cheapest route, sorted
+    closest and fewest changes first. Each gives enzyme, effect, source,
+    changes, aa_distance, new_codon for a mutation-codon route, the
+    silent_* fields for a silent one, methylation, site_unique,
+    wt_site_count and the predicted bands.
+
+    Silent options whose site would end up outside primer B/C are left out.
     """
     sequence = sequence.upper()
     mutated_seq, _, orig_codon, default_codon = find_codon_and_mutate(
@@ -435,7 +410,7 @@ def list_diagnostic_choices(
                     unique = (len(alt_after.get(enz, [])) == 0
                               and len(before_sites.get(enz, [])) == len(alt_diff[effect][enz]))
                 # An enzyme that cuts elsewhere is still offered when its
-                # band pattern reads cleanly — often the cheapest option,
+                # band pattern reads cleanly, often the cheapest option,
                 # since it needs no extra nucleotide change.
                 if not unique and not gel_pattern_change(sequence, alt_seq, enz)["readable"]:
                     continue
@@ -463,7 +438,7 @@ def list_diagnostic_choices(
         cand_seq = _silent_mutation_seq(mutated_seq, candidate["position"], candidate["new_codon"])
         # Judge against WILD TYPE (not the intermediate the local search
         # ran on), and accept an enzyme that cuts elsewhere when its band
-        # pattern reads cleanly — same rule the main search now uses.
+        # pattern reads cleanly, the same rule the main search uses.
         wt_n = len(count_sites(sequence, enz))
         final_n = len(count_sites(cand_seq, enz))
         if candidate["effect"] == "gained":
@@ -504,9 +479,7 @@ def list_diagnostic_choices(
         c["aa_distance"], c["changes"], not c["site_unique"], c["enzyme"]))
 
 
-# ---------------------------------------------------------------------------
 # Main pipeline
-# ---------------------------------------------------------------------------
 
 def design_mutation_primers(
     sequence: str,
@@ -528,74 +501,45 @@ def design_mutation_primers(
     preferred_diagnostic_enzyme: str | None = None,
 ) -> PipelineResult:
     """
-    Full Gibson primer design pipeline (Parts 1–6).
+    The whole design, Parts 1 to 6.
 
-    Parameters
-    ----------
-    sequence         : DNA sequence of the full construct (any case; IUPAC A/C/G/T)
-    target_position  : 1-based amino acid number to mutate. Pass a list of
-                       positions (with matching lists for original_aa and
-                       new_aa) to design a combined multi-mutation — all
-                       mutations must fall close enough together to share
-                       one B/C overlap region (a double mutation a few
-                       codons apart is realistic; one spanning hundreds of
-                       bp is not — the overlap Tm/length search will simply
-                       fail to find a window, same as it would by hand).
-    original_aa      : single-letter AA expected at that position (confirms identity)
-    new_aa           : desired amino acid
-    orf_start        : 0-based position where the ORF begins (the A in ATG).
-                       If None, the sequence is scanned automatically and the
-                       unique ATG that places original_aa at target_position is
-                       used. Auto-detection only supports a single mutation —
-                       orf_start must be supplied explicitly for a multi-mutation
-                       design.
-    tm_range         : Wallace Tm window for all primer walks (default 48–54°C)
-    window_bp        : (near, far) bp distance from the B/C region to search for
-                       a flanking restriction site, applied on EACH side
-                       independently (upstream for A, downstream for D).
-                       Default (350, 500) targets the protocol's "~700-1000bp
-                       apart" between sites A and D in total (near+near to
-                       far+far), not 700-1000bp on each individual side.
-    min_overlap      : minimum B/C overlap length in bp
-    target_tm        : ideal primer Tm for ranking A/D candidates (default 51°C)
-    preferred_enzymes: ordered preference list for A/D enzyme selection;
-                       None → use the built-in PREFERRED_ENZYMES list
-    silent_window_flank: starting nt to scan on each side of the mutation codon
-                         when looking for a silent diagnostic restriction site.
-                         If nothing is found, the window widens automatically
-                         (×3 each retry) up to max_silent_search_flank.
-                         Within a window, candidates are tried closest codon
-                         first (then fewest nt changes), so the primer stays
-                         as short as possible.
-    max_silent_search_flank: cap (nt) on how far the diagnostic-site search
-                         will widen before giving up. Default 6 nt = the
-                         lab's rule of silent mutations within 2 AA of the
-                         mutation; raise it to allow farther silent sites.
-    max_ad_window_expansions: how many times to push the primer A/D search
-                         window further out (default window_bp shifted +50%
-                         of its span each time) if no unique flanking site
-                         is found. Does NOT introduce any mutations — only
-                         widens where it looks.
-    primer_A_seq/primer_D_seq: supply your own primer A and/or D sequence
-                         instead of having the tool search for a restriction
-                         site. Each is located in the construct (as given, or
-                         as its reverse complement) and used directly — the
-                         restriction-site search for that side is skipped
-                         entirely. Either or both may be supplied; any side
-                         left as None is still auto-designed as usual.
-    preferred_diagnostic_enzyme: force the diagnostic-site search (both the
-                         same-codon alternatives and the silent-mutation
-                         search) to only consider this enzyme, instead of
-                         taking the first clean option found. Use
-                         list_diagnostic_choices() first to see which
-                         enzymes are actually available for a given
-                         mutation. If the named enzyme isn't reachable, no
-                         diagnostic is assigned (same as finding none).
+    sequence is the full construct. target_position is the 1-based amino
+    acid to change, original_aa confirms what is there now, new_aa is what
+    you want. Pass matching lists to all three for a combined mutation;
+    those have to sit close enough together to share one B/C overlap, so a
+    few codons apart works and hundreds of bp apart does not.
 
-    Returns
-    -------
-    PipelineResult — always returned, even on error.
-    Check result.errors for fatal failures; result.warnings for soft ones.
+    orf_start is where the ORF begins, 0-based. Leave it None for a single
+    mutation and the ATG that puts original_aa at target_position is found
+    automatically; a combined mutation needs it spelled out.
+
+    tm_range is the Tm window for every primer walk. min_overlap is the
+    shortest B/C overlap allowed. target_tm is the Tm that A/D candidates
+    are ranked against, and preferred_enzymes the enzymes favoured when
+    they tie.
+
+    window_bp says how far out from the B/C region to hunt for a flanking
+    site, applied to each side on its own. The default of 350 to 500 gives
+    the 700 to 1000 bp the protocol wants between sites A and D in total,
+    not on each side. max_ad_window_expansions is how many times that
+    window may be pushed further out when nothing unique turns up; it only
+    moves the search, and never adds a mutation.
+
+    silent_window_flank and max_silent_search_flank bound the hunt for a
+    silent diagnostic mutation. The default of 6 nt is the lab's rule of
+    staying within 2 amino acids; raise it to look further. Inside a
+    window, the closest codon is tried first so primers stay short.
+
+    primer_A_seq and primer_D_seq let you supply your own oligo for either
+    side, in either orientation, skipping the restriction-site search
+    there. Whichever side you leave out is designed as usual.
+
+    preferred_diagnostic_enzyme pins the diagnostic to one enzyme. Call
+    list_diagnostic_choices first to see what is available. If that enzyme
+    turns out to be unreachable, the design simply has no diagnostic.
+
+    Always returns a PipelineResult, even on failure: read result.errors
+    for what went wrong and result.warnings for anything softer.
     """
     sequence = sequence.upper().strip()
 
@@ -622,13 +566,13 @@ def design_mutation_primers(
     )
 
     try:
-        # ── Step 0: resolve orf_start and validate inputs ────────────────────
+        # Step 0: resolve orf_start and validate inputs
         for pos in positions:
             if pos < 1:
                 raise _PipelineError("target_position must be ≥ 1.")
 
         # Protocol's stated minimum B/C overlap length is a hard floor, not a
-        # suggestion — enforced here (not just documented) so no caller,
+        # suggestion, enforced here rather than just documented so no caller,
         # including a user-supplied --min-overlap below 16, can silently
         # produce an out-of-spec overlap.
         if min_overlap < 16:
@@ -724,7 +668,7 @@ def design_mutation_primers(
         result.changed_positions = changed_pos
         result.mutation_nt_position = changed_pos[0] if changed_pos else codon_abs_list[0]
 
-        # ── Part 3: find diagnostic restriction site ──────────────────────────
+        # Part 3: find diagnostic restriction site
         diff = gained_lost_sites(sequence, mutated_seq)
         gained = diff["gained"]
         lost   = diff["lost"]
@@ -732,21 +676,17 @@ def design_mutation_primers(
         diagnostic: DiagnosticInfo | None = None
         working_seq = mutated_seq   # may be updated by silent mutation below
 
-        # Choosing the diagnostic enzyme. Priority, in the order the lab
-        # actually cares about:
-        #   1. fewest nucleotide changes   (shorter primers, cheaper, more
-        #      specific — so the mutation codon itself always beats adding a
-        #      silent mutation elsewhere)
-        #   2. closest to the mutation
-        #   3. a usable enzyme
-        # "Usable" does NOT mean the enzyme cuts nowhere else. An enzyme
-        # with existing sites is fine when the BAND PATTERN visibly changes
-        # — e.g. a 2482 bp band splitting into 1861 + 621 beside unchanged
-        # 4941 and 482 bands. Requiring a globally unique site instead
-        # pushed the search into needless silent mutations and longer
-        # primers. A unique site is still preferred among options that cost
-        # the same number of nucleotide changes, because it gives the
-        # simplest cut/no-cut readout.
+        # Picking the diagnostic enzyme, in the order the lab cares
+        # about: fewest bases changed first, then closest to the mutation,
+        # then a usable enzyme. So the mutation codon always beats adding
+        # a silent mutation somewhere else.
+        #
+        # Usable does not mean the enzyme cuts nowhere else. One that
+        # already cuts is fine when the bands visibly change, say a 2482 bp
+        # band splitting into 1861 and 621 beside unchanged 4941 and 482
+        # bands. A unique site is still nicer, since it gives a plain
+        # cut/no-cut answer, so it wins between options costing the same
+        # number of changes.
         before_sites = scan_sites(sequence)
         pref = preferred_diagnostic_enzyme
 
@@ -794,14 +734,12 @@ def design_mutation_primers(
                 wt_site_count=len(before_sites.get(enz, [])),
             )
         elif not is_multi:
-            # Protocol step 1a: "change the nucleotide again" — before
-            # resorting to an adjacent-codon silent mutation, try OTHER
-            # codons for the same amino acid, fewest changes first (that is
-            # the order ranked_codon_options returns). Only attempted for a
-            # single mutation — combinatorially trying alternate codons at
-            # every position of a multi-mutation design isn't worth the
-            # complexity; multi-mutation designs fall straight through to
-            # the adjacent-codon silent search below.
+            # Protocol step 1a, "change the nucleotide again": try the
+            # other codons for this amino acid, fewest changes first,
+            # before reaching for a silent mutation next door. Single
+            # mutations only. Trying every codon at every position of a
+            # combined mutation is not worth the combinatorics, so those
+            # go straight to the silent search below.
             for alt_codon in ranked_codon_options(orig_codon, new_aas[0]):
                 alt_seq, alt_changed_pos, _, _ = apply_codon(
                     sequence, orf_start, positions[0], alt_codon
@@ -830,34 +768,30 @@ def design_mutation_primers(
                 )
                 break
 
-        # ── Part 4 (moved earlier): preliminary B/C primer design ─────────────
-        # Run now, on working_seq as of the direct-mutation/alt-codon step
-        # above (before any silent mutation is chosen), so the silent-
-        # mutation search below can be constrained to the region that will
-        # actually end up inside primer B or C's own synthesized sequence.
-        # A nucleotide change outside [b_start, c_end) — even though it's
-        # applied to this in-silico "mutated_seq" — is not part of any
-        # primer's oligo and so would never actually appear in a real PCR
-        # product; only bases within the primer itself get synthesized as
-        # written, everything else is copied from the (unmutated) template
-        # by the polymerase. The target mutation itself is always safe here
-        # (find_bc_overlap guarantees the overlap covers it, and the overlap
-        # is shared by both B and C), but a silent diagnostic mutation
-        # elsewhere has no such guarantee unless explicitly constrained.
+        # Part 4, run early: a first pass at primers B and C, before any
+        # silent mutation is chosen, so the silent search below can be
+        # held to the stretch that actually ends up inside one of the two
+        # oligos.
+        #
+        # This matters because only bases written into a primer are
+        # really synthesised. Everything else the polymerase copies from
+        # the unmutated template, so a change outside b_start to c_end
+        # exists in our working copy but would never appear in the PCR
+        # product. The target mutation is always safe, since the overlap
+        # covers it and both primers share the overlap, but a silent
+        # mutation elsewhere has no such guarantee.
         try:
             bc = design_bc_primers(working_seq, changed_pos, tm_range, min_overlap, original_seq=sequence)
         except RuntimeError as exc:
             raise _PipelineError(f"B/C primer design failed: {exc}") from exc
 
         if diagnostic is None:
-            # Search for a silent mutation, widening the window outward from
-            # the mutation codon until a hit is found or the cap is reached.
-            # Capped (default 150 nt each side ≈ 50 codons) so the diagnostic
-            # site stays close enough to the mutation to be a useful screen.
-            # Additionally clamped to [bc.b_start, bc.c_end) — the actual
-            # combined span of primer B and C's own sequences — so a
-            # candidate outside that range is never even considered; see the
-            # note above the preliminary B/C design for why.
+            # Look for a silent mutation, widening out from the mutation
+            # codon until something turns up or we hit the cap. The cap
+            # keeps the diagnostic site close enough to be a useful
+            # screen. The window is also held inside b_start to c_end, the
+            # span the two primers actually cover, for the reason given
+            # above the first B/C pass.
             silent_hits: list = []
             flank = silent_window_flank
             searched_flank = flank
@@ -866,18 +800,20 @@ def design_mutation_primers(
 
             def _candidate_tier(candidate: dict) -> int | None:
                 """
-                Rank a silent-mutation candidate against WILD TYPE:
-                  0 = the enzyme cuts nowhere else (simple cut/no-cut readout)
-                  1 = it cuts elsewhere, but the band pattern reads cleanly
-                  2 = it cuts elsewhere and the pattern is hard to read
-                  None = no net change vs wild type, so useless as a diagnostic
-                The comparison must be against wild type, not the intermediate
-                mutated_seq the local search ran on: when the target mutation
-                itself created the site and the silent change then destroys
-                it, the finished construct matches wild type and the digest
-                shows nothing at all. Uses count_sites (single enzyme) rather
-                than scan_sites (all ~50-80 enzymes) because this runs once
-                per candidate at every widen step.
+                Grade a silent-mutation candidate against wild type.
+                0 means the enzyme cuts nowhere else, 1 that it cuts
+                elsewhere but the bands still read cleanly, 2 that the
+                pattern is hard to read. None means no net change at all,
+                which is useless as a diagnostic.
+
+                Comparing against wild type is the point. The local search
+                worked from the already-mutated sequence, so if the target
+                mutation created the site and the silent change destroys
+                it, the finished construct matches wild type and the
+                digest shows nothing.
+
+                Uses count_sites rather than scan_sites because it runs
+                once per candidate at every widening step.
                 """
                 enz = candidate["enzyme"]
                 cand_seq = _silent_mutation_seq(
@@ -913,15 +849,15 @@ def design_mutation_primers(
                 if pref is not None:
                     silent_hits = [h for h in silent_hits if h["enzyme"] == pref]
                 # Readable first, then closest codon to the mutation, then
-                # fewest nt changes — a farther silent change lengthens
+                # fewest nt changes, since a farther one lengthens
                 # primer B/C.
                 scored = [(t, h) for t, h in
                           ((_candidate_tier(h), h) for h in silent_hits)
                           if t is not None]
-                # Closest codon first, then fewest nt changes — those are
-                # what shorten the primer, and matter more than whether the
-                # enzyme happens to cut nowhere else. Tier only breaks ties,
-                # so a unique site wins between otherwise equal options.
+                # Closest codon first, then fewest changes: those shorten
+                # the primer, which matters more than whether the enzyme
+                # cuts anywhere else. Tier only breaks ties, so a unique
+                # site still wins between otherwise equal options.
                 scored.sort(key=lambda th: (
                     min(abs(th[1]["aa_index"] - p) for p in positions),
                     th[1]["changes"], th[0], th[1]["enzyme"],
@@ -935,7 +871,7 @@ def design_mutation_primers(
                     break
                 # Once the search window has been clamped all the way out to
                 # [b_start, c_end) on both sides, widening the flank further
-                # can't find anything new — stop instead of looping forever
+                # can't find anything new, so stop rather than looping
                 # at a no-op window.
                 if flank >= max_silent_search_flank or (near <= bc.b_start and far >= bc.c_end):
                     break
@@ -951,23 +887,21 @@ def design_mutation_primers(
                 candidate_seq = _silent_mutation_seq(
                     mutated_seq, cand["position"], cand["new_codon"]
                 )
-                # Re-run B/C design on the sequence WITH the silent mutation
-                # applied — adding a base can shift local Tm enough to move
-                # b_start/c_end slightly, so the boundaries used everywhere
-                # downstream (A/D windows, reported Tms) must reflect the
-                # construct as it will actually be ordered, not the
-                # pre-silent-mutation preliminary design.
+                # Redo the B/C design with the silent mutation in place.
+                # One changed base can shift the local Tm enough to move
+                # b_start or c_end, and everything downstream, the A/D
+                # windows and the Tms we report, has to match the
+                # construct as it will actually be ordered.
                 try:
                     bc_final = design_bc_primers(candidate_seq, changed_pos, tm_range, min_overlap, original_seq=sequence)
                 except RuntimeError:
                     bc_final = None
-                # The silent search runs against mutated_seq (the target
-                # mutation already applied), so its "gained"/"lost" is
-                # relative to that intermediate — NOT to wild type. When the
-                # target mutation itself created the site and the silent
-                # change then destroys it (or vice versa), the finished
-                # construct ends up identical to wild type for this enzyme
-                # and the digest shows nothing. Compare against wild type.
+                # The silent search worked from mutated_seq, so what it
+                # calls gained or lost is relative to that, not to wild
+                # type. If the target mutation created the site and the
+                # silent change removes it, or the other way round, the
+                # finished construct matches wild type for this enzyme and
+                # the digest shows nothing. So compare against wild type.
                 wt_n = len(count_sites(sequence, cand["enzyme"]))
                 final_n = len(count_sites(candidate_seq, cand["enzyme"]))
                 net_ok = final_n > wt_n if cand["effect"] == "gained" else final_n < wt_n
@@ -1008,11 +942,10 @@ def design_mutation_primers(
                         f"widen the search further."
                     )
             elif candidates:
-                # Every candidate shifted B/C's boundaries enough that its
-                # site would no longer be inside either primer — using it
-                # would report a diagnostic that could never really appear in
-                # the PCR product. Report no diagnostic rather than shipping
-                # a design that can't be trusted.
+                # Every candidate moved the B/C boundaries enough to push
+                # its own site outside both primers, so none could ever
+                # show up in the PCR product. Better to report no
+                # diagnostic than one that cannot be trusted.
                 names = ", ".join(dict.fromkeys(c["enzyme"] for c in candidates))
                 result.warnings.append(
                     f"Candidate diagnostic silent mutation(s) ({names}) were found, "
@@ -1065,7 +998,7 @@ def design_mutation_primers(
 
         # Primer B/C's unique annealing region (outside the shared overlap)
         # is what actually binds fresh template each PCR cycle. A very weak
-        # or absent one is a real functional risk, not just noise — flag it.
+        # or absent one is a real functional risk, not just noise.
         if bc.tm_b_anneal <= 0:
             result.warnings.append(
                 "Primer B has no unique annealing bases beyond the shared "
@@ -1105,7 +1038,7 @@ def design_mutation_primers(
                 "specific priming."
             )
 
-        # ── Part 5: A/D primers ───────────────────────────────────────────────
+        # Part 5: A/D primers
         # If the user supplied their own primer A and/or D sequence, that side
         # is located directly and the restriction-site search is skipped for
         # it. Any side left as None is still auto-designed as usual.
@@ -1119,7 +1052,7 @@ def design_mutation_primers(
 
         if need_auto_a or need_auto_d:
             # If no unique flanking site is found, widen the search window
-            # outward and retry (no sequence changes — just looking further
+            # outward and retry. No sequence changes, just looking further
             # away) before giving up.
             for attempt in range(max_ad_window_expansions + 1):
                 try:
@@ -1260,7 +1193,7 @@ def design_mutation_primers(
             )
             result.ad_result_d = result_d
 
-        # ── Part 6: assembly and verification ─────────────────────────────────
+        # Part 6: assembly and verification
         if result.primer_A is None or result.primer_D is None:
             result.warnings.append(
                 "Skipping assembly verification because primer A or D is missing."

@@ -1,16 +1,13 @@
 """
-.xdna file reader (Serial Cloner / DNA Strider legacy binary format).
+Reader for .xdna files (Serial Cloner / DNA Strider).
 
-This format has no official public specification (unlike SnapGene's .dna
-format). Rather than guess at exact byte offsets in the binary header —
-which risks silently corrupting the sequence — this reader scans the raw
-bytes for the longest contiguous run of valid DNA characters (the sequence
-itself is stored as plain ASCII within the binary container in every known
-variant of this format family).
+There is no published spec for this format, so guessing at header byte
+offsets could corrupt the sequence without saying so. Instead we scan the
+raw bytes for the longest run of DNA characters: in every variant of this
+format the sequence sits in the binary as plain ASCII.
 
-IMPORTANT: Always sanity-check the reported sequence length and preview
-against your sequence viewer (SnapGene, Serial Cloner, ApE) before using
-the result to design primers you intend to order.
+Check the reported length and preview against SnapGene, Serial Cloner or
+ApE before ordering primers designed from the result.
 """
 
 from __future__ import annotations
@@ -37,13 +34,13 @@ class XdnaReadResult:
 
 def read_xdna_sequence(path: str, min_run_len: int = 30) -> XdnaReadResult:
     """
-    Extract the sequence from a .xdna file by finding the longest contiguous
-    run of DNA characters in the raw bytes.
+    Pull the sequence out of a .xdna file: the longest run of DNA
+    characters in the raw bytes.
 
-    Raises ValueError if no run of at least min_run_len bases is found, or if
-    multiple runs of similar (within 10%) length are found (ambiguous — could
-    mean the file contains multiple sequences, e.g. a feature/primer table
-    with embedded short sequences, and we can't be sure which is the construct).
+    Raises ValueError if nothing reaches min_run_len, or if two runs come
+    within 10% of each other in length. The second case usually means the
+    file holds several sequences, such as a primer table, and there is no
+    safe way to tell which one is the construct.
     """
     with open(path, "rb") as f:
         data = f.read()

@@ -1,18 +1,14 @@
 """
-Part 1 — Codon mutation utilities.
+Part 1: swapping a codon.
 
-find_codon_and_mutate(dna_seq, orf_start, aa_position, new_aa)
-  -> (mutated_seq, changed_positions, original_codon, new_codon)
-
-aa_position is 1-based (matches standard amino-acid numbering).
-orf_start   is 0-based index into dna_seq where the ORF begins.
+Amino acid positions are 1-based, the way they are numbered on a protein.
+orf_start is a 0-based index into the DNA.
 """
 
 from Bio.Data import CodonTable
 from Bio.Seq import Seq
 
 
-# Standard genetic code (table 1)
 _CODON_TABLE = CodonTable.standard_dna_table
 
 
@@ -35,14 +31,13 @@ def _changed_positions(original: str, mutated: str) -> list[int]:
 
 def ranked_codon_options(original_codon: str, new_aa: str) -> list[str]:
     """
-    All codons encoding new_aa that differ from original_codon, ranked by
-    fewest nucleotide changes first (ties broken alphabetically for
-    determinism). The first element is what find_codon_and_mutate uses.
+    Every codon for new_aa except the one already there, fewest changes
+    first (alphabetical to break ties). find_codon_and_mutate takes the
+    first one.
 
-    Exposed publicly so callers can try alternate codons for the SAME target
-    amino acid — per protocol step 1a: "change the nucleotide again" is the
-    first fallback when the minimal-change codon doesn't yield a usable
-    diagnostic site, tried before resorting to an adjacent silent mutation.
+    Public because of protocol step 1a, "change the nucleotide again": if
+    the minimal codon gives no usable diagnostic site, try the other codons
+    for the same amino acid before reaching for a silent mutation nearby.
     """
     candidates = _codons_for_aa(new_aa)
     candidates = [c for c in candidates if c != original_codon.upper()]
@@ -56,9 +51,8 @@ def apply_codon(
     specific_codon: str,
 ) -> tuple[str, list[int], str, str]:
     """
-    Like find_codon_and_mutate, but swaps in a caller-chosen codon instead of
-    auto-picking the fewest-change one. Used to try alternate synonymous
-    codon options for the same target amino acid.
+    find_codon_and_mutate with the codon chosen by the caller rather than
+    picked automatically, for trying the other codons of an amino acid.
     """
     dna_seq = dna_seq.upper()
     codon_start = orf_start + (aa_position - 1) * 3
@@ -78,18 +72,13 @@ def find_codon_and_mutate(
     new_aa: str,
 ) -> tuple[str, list[int], str, str]:
     """
-    Locate the codon for aa_position (1-based) within the ORF and replace it
-    with a codon for new_aa, preferring the fewest nucleotide changes.
+    Replace the codon at aa_position with one for new_aa, choosing the
+    codon that changes the fewest bases.
 
-    Returns
-    -------
-    mutated_seq      : full DNA string with the codon swapped
-    changed_positions: 0-based absolute positions in dna_seq that were altered
-    original_codon   : the codon before mutation
-    new_codon        : the codon after mutation
+    Returns (mutated_seq, changed_positions, original_codon, new_codon),
+    where changed_positions are absolute 0-based indices into dna_seq.
     """
     dna_seq = dna_seq.upper()
-    # Codon start (0-based) in the full sequence
     codon_start = orf_start + (aa_position - 1) * 3
     original_codon = dna_seq[codon_start: codon_start + 3]
 
@@ -98,14 +87,13 @@ def find_codon_and_mutate(
             f"Codon at aa position {aa_position} extends beyond the supplied sequence."
         )
 
-    # Translate original codon to verify identity
+    # Check the codon really encodes what the caller expects.
     original_aa = str(Seq(original_codon).translate())
     if original_aa == new_aa.upper():
         raise ValueError(
             f"Original codon {original_codon} already encodes {new_aa}."
         )
 
-    # Find best replacement codon (fewest changes, then alphabetical for determinism)
     candidates = _codons_for_aa(new_aa)
     if not candidates:
         raise ValueError(f"No codons found for amino acid '{new_aa}'.")

@@ -1,37 +1,14 @@
 """
-Part 5 — Flanking primers A and D.
+Part 5: the flanking primers A and D.
 
-Public API
-----------
-find_unique_sites_in_window(full_seq, window_start, window_end)
-    Scan the full construct for all 6-8 bp commercial restriction sites,
-    keep only those that cut exactly once in the entire construct, then
-    return the subset whose cut position falls inside [window_start, window_end).
+A and D sit outside the mutated region, each anchored on a restriction
+site that cuts the construct exactly once. From that site the primer
+walks inwards, towards the mutation, until its Tm is in range on a G or C.
 
-design_flanking_primer(seq, cut_pos, direction, tm_range, min_len)
-    Starting at cut_pos, walk in direction toward the mutation, accumulating
-    Wallace Tm, until in [48-54°C] on a G/C base.  Returns primer sequence,
-    genomic span, and Tm.
-
-rank_candidates(candidates, target_tm)
-    Sort a list of candidate dicts by |Tm - target_tm| ascending, breaking
-    ties by enzyme name for determinism.
-
-design_ad_primers(full_seq, b_start, c_end, tm_range, window_bp, min_len)
-    Full Part-5 pipeline.  Returns a FlankingPrimerResult dataclass for each
-    of primers A and D.
-
-Window geometry
----------------
-Primer A search window: [b_start - window_bp[1], b_start - window_bp[0])
-    e.g. window_bp=(700,1000) → 300 bp band, 700-1000 bp upstream of b_start
-Primer D search window: [c_end + window_bp[0], c_end + window_bp[1])
-    e.g. window_bp=(700,1000) → 300 bp band, 700-1000 bp downstream of c_end
-
-For primer A a unique site at position p means:
-    primer walks rightward (+1) from p toward the mutation.
-For primer D a unique site at position p means:
-    primer walks leftward  (-1) from p toward the mutation.
+The search windows are set by window_bp as a distance from the B/C
+region: A is looked for upstream of primer B's start, D downstream of
+primer C's end. So window_bp=(700, 1000) means a 300 bp band of sequence
+sitting 700 to 1000 bp out on each side.
 """
 
 from dataclasses import dataclass, field
@@ -41,9 +18,7 @@ from Bio.Seq import Seq
 from tm_utils import simple_tm, walk_to_tm
 
 
-# ---------------------------------------------------------------------------
-# Restriction batch (same 6-8 bp commercial subset as Part 3)
-# ---------------------------------------------------------------------------
+# Same enzyme set as Part 3.
 
 def _make_batch() -> RestrictionBatch:
     rb = RestrictionBatch(CommOnly)
@@ -53,9 +28,7 @@ def _make_batch() -> RestrictionBatch:
 _BATCH = _make_batch()
 
 
-# ---------------------------------------------------------------------------
 # Dataclasses
-# ---------------------------------------------------------------------------
 
 @dataclass
 class CandidateSite:
@@ -84,9 +57,7 @@ class FlankingPrimerResult:
         return self.candidates[0] if self.candidates else None
 
 
-# ---------------------------------------------------------------------------
 # Core functions
-# ---------------------------------------------------------------------------
 
 def find_unique_sites_in_window(
     full_seq: str,
@@ -94,15 +65,11 @@ def find_unique_sites_in_window(
     window_end: int,
 ) -> dict[str, list[int]]:
     """
-    Return restriction sites that are (a) unique in full_seq (cut exactly once)
-    and (b) whose 1-based cut position converts to a 0-based index that falls
-    in [window_start, window_end).
+    Enzymes that cut full_seq exactly once, with that cut landing inside
+    the window. Positions come back 0-based.
 
-    Returns
-    -------
-    dict mapping enzyme name → list of 0-based cut positions within the window.
-    (List will always be length 1 for unique cutters, but the type is kept
-    consistent with the rest of the restriction_utils API.)
+    Each list holds a single position, since these are unique cutters, but
+    stays a list to match the rest of restriction_utils.
     """
     full_seq = full_seq.upper()
     analysis = Analysis(_BATCH, Seq(full_seq), linear=True)
@@ -130,53 +97,29 @@ def design_flanking_primer(
     extended_tm_max: float = 56.0,
 ) -> tuple[str, int, int, float, bool]:
     """
-    Design a flanking primer anchored at cut_pos, walking in direction toward
-    the mutation.
+    Design a flanking primer starting at a restriction cut and walking in
+    towards the mutation. direction is +1 for primer A, -1 for primer D.
 
-    Parameters
-    ----------
-    seq       : full DNA sequence
-    cut_pos   : 0-based anchor position (the restriction cut site)
-    direction : +1 for primer A (walk rightward toward mutation)
-                -1 for primer D (walk leftward toward mutation)
-    tm_range  : target Wallace Tm window
-    min_len   : minimum primer length (protocol: >=16nt overlap with vector)
-    max_len   : safety cap on search length
-    extended_tm_max : a Tm above tm_range[1] (up to this ceiling) is still
-                accepted, but only if the primer's 3' base is A or T —
-                used as a fallback when no length hits the normal window.
+    The protocol wants Tm 48-54C and at least 16 nt at the same time, not
+    one then the other, so this tries each length in turn from min_len up.
+    Walking to a Tm first and padding for length afterwards can push the
+    Tm back out of range.
 
-    Per protocol, A/D need Tm 48-54°C AND >=16nt — both at once, not one
-    then the other. Searching length-by-length starting at min_len (rather
-    than walking to a Tm-satisfying stop point and then force-extending
-    for length) avoids a case where reaching min_len only after Tm was
-    already satisfied at a shorter length pushes the Tm back out of range.
-    Unlike primers B/C, there is no G/C-ending requirement for A/D in the
-    protocol, so none is enforced here — except in the extended-Tm fallback,
-    where an A/T 3' end is what makes the higher Tm acceptable.
+    If no length lands in the window, a Tm up to extended_tm_max is
+    accepted provided the oligo's 3' base is A or T, which is what makes
+    the higher Tm workable. A and D have no G/C-end requirement otherwise.
 
-    Orientation: primer A anneals to the template as the forward primer, so
-    its oligo is the template-strand span unmodified. Primer D sits at the
-    far (downstream) end of fragment "cd" and must close that PCR product
-    back toward primer C, so its real oligo is the reverse complement of
-    the template-strand span — matching primer B's role relative to A (see
-    primer_bc.py). The A/T-terminus check for the extended-Tm fallback is
-    applied to this final, correctly-oriented oligo's actual 3' base, not
-    the template-strand span's last character (which, for primer D, is not
-    the same base after reverse-complementing).
+    Primer A primes forward, so its oligo is the template sequence as-is.
+    Primer D closes fragment "cd" back towards C, so its oligo is reverse
+    complemented, as primer B is relative to A. The 3' A/T check applies to
+    the finished oligo, which for D is not the last base of the template
+    span.
 
-    Returns
-    -------
-    (primer_seq, start, end, tm, extended_tm) if a length in [min_len, max_len]
-    satisfies the length requirement and either lands Tm in the normal
-    48-54°C window (extended_tm=False), or lands Tm in (54, extended_tm_max]
-    with a 3' A/T base (extended_tm=True). primer_seq is the actual oligo to
-    order — reverse-complemented already for primer D. start/end always
-    describe the template-strand span (needed for fragment position math),
-    regardless of primer_seq's orientation.
-    None if no such length exists (e.g. the local sequence is so AT-rich or
-    GC-rich that no length in range hits the target Tm) — callers should
-    treat this restriction site as unusable, not silently accept an
+    Returns (primer_seq, start, end, tm, extended_tm). primer_seq is ready
+    to order, already reverse complemented for D, while start and end
+    always describe the template span. Returns None when no length works,
+    for instance where the local sequence is too AT- or GC-rich to reach
+    the target Tm; treat that site as unusable rather than ordering an
     out-of-spec primer.
     """
     tm_lo, tm_hi = tm_range
@@ -206,8 +149,8 @@ def design_flanking_primer(
     return extended_candidate
 
 
-# Common single-cutter enzymes routinely stocked in molecular-biology labs.
-# Enzymes earlier in the list are ranked higher when Tm distances are equal.
+# Single cutters most labs keep in the freezer. Earlier ones win when two
+# candidates have equally good Tm.
 PREFERRED_ENZYMES: list[str] = [
     "EcoRI", "BamHI", "HindIII", "XhoI", "SalI", "XbaI", "SpeI",
     "NheI",  "KpnI",  "SacI",    "SphI", "PstI", "ClaI", "ApaI",
@@ -220,10 +163,9 @@ _PREF_RANK: dict[str, int] = {e: i for i, e in enumerate(PREFERRED_ENZYMES)}
 _PREF_DEFAULT = len(PREFERRED_ENZYMES)   # non-preferred enzymes sort last
 
 
-# NEB catalog info for preferred enzymes.
-# cat  = primary catalog number (standard unit; "-HF" suffix = High-Fidelity version available)
-# hf   = HF catalog number (None if not available; HF enzymes have less star activity)
-# note = any important caveats (methylation sensitivity, etc.)
+# NEB catalog numbers: cat is the standard unit, hf the High-Fidelity
+# version where one exists (less star activity), note any caveats such as
+# methylation sensitivity.
 NEB_CATALOG: dict[str, dict] = {
     "EcoRI":   {"cat": "R0101", "hf": "R3101", "note": ""},
     "BamHI":   {"cat": "R0136", "hf": "R3136", "note": ""},
@@ -309,33 +251,24 @@ def design_ad_primers(
     preferred: list[str] | None = None,
 ) -> tuple[FlankingPrimerResult, FlankingPrimerResult]:
     """
-    Design primers A (upstream of B) and D (downstream of C).
+    Design primer A upstream of B and primer D downstream of C.
 
-    Parameters
-    ----------
-    full_seq   : complete construct sequence (mutated)
-    b_start    : 0-based start of primer B (from Part 4)
-    c_end      : 0-based end of primer C template region (from Part 4)
-    tm_range   : Wallace Tm target window
-    window_bp  : (near, far) distance band from b_start / c_end defining where
-                 to search for restriction sites, e.g. (700, 1000) means 700–1000 bp
-    min_len    : minimum primer length in bp
-    target_tm  : ideal Tm for ranking (°C); default 51 = midpoint of 48-54
-    preferred  : ordered list of preferred enzyme names; defaults to PREFERRED_ENZYMES.
-                 Pass [] to disable preference ranking.
+    full_seq is the mutated construct; b_start and c_end come from Part 4.
+    window_bp is how far out to look for a restriction site on each side,
+    so (700, 1000) searches the band 700 to 1000 bp away. Candidates are
+    ranked by how close their Tm is to target_tm, 51C by default, with
+    preferred enzymes winning ties. Pass preferred=[] to turn that off.
 
-    Returns
-    -------
-    (result_a, result_d) — both FlankingPrimerResult
+    Returns one FlankingPrimerResult each for A and D.
     """
     full_seq = full_seq.upper()
     near, far = window_bp
 
-    # --- Primer A window (upstream of b_start) --------------------------------
+    # Primer A window, upstream of b_start.
     a_win_end   = max(0, b_start - near)
     a_win_start = max(0, b_start - far)
 
-    # --- Primer D window (downstream of c_end) --------------------------------
+    # Primer D window, downstream of c_end.
     d_win_start = min(len(full_seq), c_end + near)
     d_win_end   = min(len(full_seq), c_end + far)
 
@@ -353,10 +286,9 @@ def design_ad_primers(
                     full_seq, cut_0, direction, tm_range, min_len
                 )
                 if walked is None:
-                    # No primer length from this site hits Tm 48-54°C (or
-                    # the extended A/T-terminus allowance) at >=16nt — not a
-                    # usable candidate, skip it rather than ranking an
-                    # out-of-spec primer alongside valid ones.
+                    # No length from this site reaches the Tm window, even
+                    # with the A/T end allowance. Drop it rather than rank
+                    # an out-of-spec primer beside the good ones.
                     continue
                 primer_seq, p_start, p_end, p_tm, p_extended = walked
                 cands.append(CandidateSite(
