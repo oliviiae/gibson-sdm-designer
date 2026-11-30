@@ -35,14 +35,14 @@ def assemble_product(
     assembled = frag_ab + frag_cd[overlap_len:]
     # Equivalent to mutated_seq[primer_a_start:primer_d_end]
     assert assembled == mutated_seq[primer_a_start:primer_d_end], \
-        "Assembly result inconsistent with direct slice — logic error"
+        "Assembly result inconsistent with direct slice - logic error"
     return assembled
 
 
 # Translation
 
 def translate_orf(seq: str, orf_start: int) -> str:
-    """Translate the ORF that begins at orf_start (0-based index within seq). Stops at the first..."""
+    """Translate the ORF that begins at orf_start (0-based index within seq)."""
     seq = seq.upper()
     if orf_start < 0:
         raise ValueError(f"orf_start {orf_start} is negative")
@@ -246,7 +246,7 @@ def verify_restriction_site(
             cut_positions=list(cuts),
             message=(
                 f"{enzyme_name} cuts the product {n_mut}x vs {n_wt}x in wild "
-                f"type — the mutation {verb} a site"
+                f"type - the mutation {verb} a site"
                 + ("" if n_wt == 0 else " (this enzyme also cuts elsewhere, so "
                                         "read the band pattern, not cut/no-cut)")
             ),
@@ -256,9 +256,9 @@ def verify_restriction_site(
 
     if passed:
         if expected_present:
-            msg = f"{enzyme_name} cuts at position(s) {cuts} — PRESENT as expected"
+            msg = f"{enzyme_name} cuts at position(s) {cuts} - PRESENT as expected"
         else:
-            msg = f"{enzyme_name} does not cut — ABSENT as expected"
+            msg = f"{enzyme_name} does not cut - ABSENT as expected"
     else:
         if expected_present:
             msg = f"{enzyme_name} expected to cut but NO site found"
@@ -299,9 +299,9 @@ def run_full_verification(
     top_d = result_d.top
 
     if top_a is None:
-        raise ValueError("No primer A candidates — widen the search window or use a longer sequence.")
+        raise ValueError("No primer A candidates - widen the search window or use a longer sequence.")
     if top_d is None:
-        raise ValueError("No primer D candidates — widen the search window or use a longer sequence.")
+        raise ValueError("No primer D candidates - widen the search window or use a longer sequence.")
 
     assembled = assemble_product(
         mutated_seq,
@@ -388,7 +388,7 @@ def print_report(report: VerificationReport) -> None:
         return "PASS ✓" if passed else "FAIL ✗"
 
     print(f"\n{'═'*W}")
-    print(f"  Gibson Assembly Report — {report.mutation_label}")
+    print(f"  Gibson Assembly Report - {report.mutation_label}")
     print(f"{'═'*W}")
 
     print(f"\n  Mutation")
@@ -443,7 +443,7 @@ def print_report(report: VerificationReport) -> None:
         print(f"\n  Restriction site check     {_status(rc.passed):>10}")
         print(f"    {rc.message}")
     else:
-        print(f"\n  Restriction site check      (skipped — no diagnostic site provided)")
+        print(f"\n  Restriction site check      (skipped - no diagnostic site provided)")
 
     overall = mc.passed and (rc is None or rc.passed)
     print(f"\n{'═'*W}")

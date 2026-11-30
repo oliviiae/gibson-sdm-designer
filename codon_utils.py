@@ -8,7 +8,6 @@ _CODON_TABLE = CodonTable.standard_dna_table
 
 
 def _codons_for_aa(aa: str) -> list[str]:
-    """Return all DNA codons that encode the given single-letter amino acid."""
     if aa.upper() == '*':
         return list(_CODON_TABLE.stop_codons)
     return [codon for codon, residue in _CODON_TABLE.forward_table.items()
@@ -20,12 +19,10 @@ def _hamming(a: str, b: str) -> int:
 
 
 def _changed_positions(original: str, mutated: str) -> list[int]:
-    """0-based positions within the codon that differ."""
     return [i for i, (a, b) in enumerate(zip(original, mutated)) if a != b]
 
 
 def ranked_codon_options(original_codon: str, new_aa: str) -> list[str]:
-    """Every codon for new_aa except the one already there, fewest changes first (alphabetical to break..."""
     candidates = _codons_for_aa(new_aa)
     candidates = [c for c in candidates if c != original_codon.upper()]
     return sorted(candidates, key=lambda c: (_hamming(original_codon, c), c))
@@ -37,7 +34,6 @@ def apply_codon(
     aa_position: int,
     specific_codon: str,
 ) -> tuple[str, list[int], str, str]:
-    """find_codon_and_mutate with the codon chosen by the caller rather than picked automatically, for..."""
     dna_seq = dna_seq.upper()
     codon_start = orf_start + (aa_position - 1) * 3
     original_codon = dna_seq[codon_start: codon_start + 3]
@@ -55,7 +51,6 @@ def find_codon_and_mutate(
     aa_position: int,
     new_aa: str,
 ) -> tuple[str, list[int], str, str]:
-    """Replace the codon at aa_position with one for new_aa, choosing the codon that changes the fewest..."""
     dna_seq = dna_seq.upper()
     codon_start = orf_start + (aa_position - 1) * 3
     original_codon = dna_seq[codon_start: codon_start + 3]

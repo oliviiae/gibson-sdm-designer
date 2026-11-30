@@ -15,7 +15,6 @@ def walk_to_tm(
     must_end_gc: bool = True,
     max_len: int = 60,
 ) -> tuple[str, int, int, float]:
-    """Grow a primer out from anchor_pos until its Tm is in range, and if must_end_gc, until it also..."""
     seq = seq.upper()
     tm_lo, tm_hi = tm_range
 

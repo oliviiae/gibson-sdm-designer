@@ -126,7 +126,7 @@ def _read_fasta_text(text: str) -> str | None:
 
 
 def _read_xdna_upload(upload) -> str | None:
-    """Pull the sequence out of an uploaded .xdna file. The format has no published spec, so..."""
+    """Pull the sequence out of an uploaded .xdna file."""
     with tempfile.NamedTemporaryFile(suffix=".xdna", delete=False) as tmp:
         tmp.write(upload.getvalue())
         tmp_path = tmp.name
@@ -140,7 +140,7 @@ def _read_xdna_upload(upload) -> str | None:
         )
         return None
     st.warning(
-        f".xdna has no public file spec — please double-check this against your "
+        f".xdna has no public file spec - please double-check this against your "
         f"sequence viewer before ordering primers.\n\n"
         f"Extracted {result.length} bp from a {result.file_size}-byte file"
         + (f" ({result.candidate_runs_found} DNA-like runs found; used the longest)."
@@ -200,7 +200,7 @@ def _neb_tag(enzyme: str | None) -> str:
         return ""
     tag = f"NEB {info['hf']} (HF)" if info.get("hf") else f"NEB {info['cat']}"
     if info.get("note"):
-        tag += f" — {info['note']}"
+        tag += f" - {info['note']}"
     return tag
 
 
@@ -293,7 +293,6 @@ def _mark_primer_mutations(
     changed_positions: list[int],
     silent_range: tuple[int, int, str, str] | None = None,
 ) -> str:
-    """Highlight the mutated bases inside a B or C oligo, using the same yellow and light blue as the..."""
     n = len(oligo_seq)
     styles: list[str | None] = [None] * n
 
@@ -333,7 +332,6 @@ def _mark_primer_mutations(
 
 
 def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
-    """Wrap each [start, end) span in seq with [ ]. spans may be unsorted/adjacent."""
     out = seq
     for start, end in sorted(spans, key=lambda s: -s[0]):
         out = out[:start] + "[" + out[start:end] + "]" + out[end:]
@@ -343,7 +341,6 @@ def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
 def _bracket_spans_colored(
     seq: str, spans: list[tuple[int, int, str, str, str]],
 ) -> str:
-    """_bracket_spans with per-span brackets and colour, so the target mutation can be red square..."""
     out = seq
     for start, end, ochar, cchar, color in sorted(spans, key=lambda s: -s[0]):
         out = (
@@ -356,7 +353,6 @@ def _bracket_spans_colored(
 
 
 def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
-    """The cut sites that matter to this design: primer A's, primer D's, and the diagnostic enzyme's..."""
     cuts: list[tuple[int | None, str | None]] = []
     if result.primer_A:
         cuts.append((result.primer_A.cut_pos, f"{result.primer_A.enzyme} (primer A)"))
@@ -374,7 +370,7 @@ def _render_seq_with_cuts(
     unit: str = "this fragment", bg: str = "#fde8e8", fg: str = "#a33232",
     mutation_ranges: list[tuple[int, int, str, str, str]] | None = None,
 ):
-    """Draw seq in monospace with every cut site highlighted where it falls. cuts holds (position..."""
+    """Draw seq in monospace with every cut site highlighted where it falls."""
     n = len(seq)
     style: list[tuple[str, str] | None] = [None] * n
     labels: list[tuple[int, str]] = []
@@ -444,7 +440,6 @@ def _mark_dna_mutations(
     silent_original_codon: str | None = None,
     silent_new_codon: str | None = None,
 ) -> str:
-    """Colour the window: the changed codon in bold red for context, and the bases that actually differ..."""
     n = len(dna_window)
     styles = [None] * n  # None / "codon" / "nt" / "silent_codon" / "silent_nt"
     for i, pos in enumerate(positions):
@@ -495,7 +490,6 @@ def _mark_dna_mutations(
 
 
 def _render_mutated_region(result, aa_flank: int = 15):
-    """DNA and protein for a window around the mutation, with the changed codons and residues..."""
     if not result.mutated_sequence or not result.mutation_positions:
         return
 
@@ -570,7 +564,6 @@ def _render_mutated_region(result, aa_flank: int = 15):
 
 
 def _render_cut_site_diff(result):
-    """Every enzyme gained or lost anywhere in the construct, not just the one chosen as the..."""
     diff = getattr(result, "cut_site_diff", None) or {}
     gained = diff.get("gained", {})
     lost = diff.get("lost", {})
@@ -655,7 +648,7 @@ def _render_result(result, key_prefix=""):
             n = getattr(d, "wt_site_count", 0)
             note = (f" · also cuts wild type {n}×, so read the band pattern "
                     f"below rather than cut/no-cut")
-        kv.append(("Diagnostic site", f"{d.enzyme} — {d.effect} ({src}){note}"))
+        kv.append(("Diagnostic site", f"{d.enzyme} - {d.effect} ({src}){note}"))
     else:
         kv.append(("Diagnostic site", "none found"))
     rows_html = "".join(
@@ -688,7 +681,7 @@ def _render_result(result, key_prefix=""):
             st.caption(
                 "A single-band result of the whole plasmid length can mean either "
                 "0 cut sites (still circular/supercoiled) or exactly 1 (linearized) "
-                "— same reported size, but these run differently on a real gel."
+                "- same reported size, but these run differently on a real gel."
             )
 
     _render_mutated_region(result)
@@ -784,7 +777,7 @@ def _render_result(result, key_prefix=""):
         ]
         if mut_cuts:
             with st.expander(
-                f"Show full restriction digest map — mutant ({len(mut_cuts)} sites, "
+                f"Show full restriction digest map - mutant ({len(mut_cuts)} sites, "
                 f"{len(mut_map)} enzymes)"
             ):
                 _render_seq_with_cuts(result.mutated_sequence, 0, mut_cuts, unit="the mutant construct")
@@ -796,7 +789,7 @@ def _render_result(result, key_prefix=""):
         ]
         if wt_cuts:
             with st.expander(
-                f"Show full restriction digest map — wild type ({len(wt_cuts)} sites, "
+                f"Show full restriction digest map - wild type ({len(wt_cuts)} sites, "
                 f"{len(wt_map)} enzymes)"
             ):
                 _render_seq_with_cuts(result.original_sequence, 0, wt_cuts, unit="the wild-type construct")
@@ -806,17 +799,17 @@ def _render_result(result, key_prefix=""):
             pa, pd = result.primer_A, result.primer_D
             cd_start = result.bc_result.overlap_start if result.bc_result else 0
 
-            st.caption(f"Fragment ab — {result.frag_ab_bp} bp (primer A → overlap end)")
+            st.caption(f"Fragment ab - {result.frag_ab_bp} bp (primer A → overlap end)")
             _render_seq_with_cuts(
                 result.frag_ab_seq, pa.start if pa else 0,
                 [(pa.cut_pos, pa.enzyme)] if pa else [],
             )
-            st.caption(f"Fragment cd — {result.frag_cd_bp} bp (overlap start → primer D)")
+            st.caption(f"Fragment cd - {result.frag_cd_bp} bp (overlap start → primer D)")
             _render_seq_with_cuts(
                 result.frag_cd_seq, cd_start,
                 [(pd.cut_pos, pd.enzyme)] if pd else [],
             )
-            st.caption(f"Assembled product — {result.frag_ad_bp} bp")
+            st.caption(f"Assembled product - {result.frag_ad_bp} bp")
             assembled_cuts = []
             if pa:
                 assembled_cuts.append((pa.cut_pos, pa.enzyme))
@@ -952,7 +945,7 @@ if mode == "Design a mutation":
                         '(within 2 AA of the mutation)</div>', unsafe_allow_html=True)
             st.caption(
                 "Ranked closest to the mutation first, then fewest nucleotide changes. "
-                "Use Next choice to see the full primer design for a different enzyme — "
+                "Use Next choice to see the full primer design for a different enzyme - "
                 "e.g. one you already have, or one not affected by methylation."
             )
             st.dataframe(
@@ -973,10 +966,10 @@ if mode == "Design a mutation":
                         (f"{len(c['wt_bands'])}→{len(c['mut_bands'])} bands"
                          + ("" if c["site_unique"]
                             else f", also cuts WT {c['wt_site_count']}×"))
-                        if c.get("wt_bands") else "—"
+                        if c.get("wt_bands") else "-"
                         for c in choices
                     ],
-                    "Dam/Dcm overlap": [", ".join(c["methylation"]) or "—" for c in choices],
+                    "Dam/Dcm overlap": [", ".join(c["methylation"]) or "-" for c in choices],
                     "NEB catalog": [_neb_tag(c["enzyme"]) for c in choices],
                 },
                 hide_index=True,
@@ -996,7 +989,7 @@ if mode == "Design a mutation":
             if col_next.button("Next choice ▶", disabled=idx >= len(choices) - 1, key="dm_next"):
                 st.session_state["dm_idx"] = idx + 1
                 st.rerun()
-            labels = [f"{_ordinal(i + 1)} — {c['enzyme']}" for i, c in enumerate(choices)]
+            labels = [f"{_ordinal(i + 1)} - {c['enzyme']}" for i, c in enumerate(choices)]
             picked = col_pick.selectbox("Jump to choice", labels, index=idx,
                                         label_visibility="collapsed")
             if labels.index(picked) != idx:

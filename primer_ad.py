@@ -53,7 +53,7 @@ def find_unique_sites_in_window(
     window_start: int,
     window_end: int,
 ) -> dict[str, list[int]]:
-    """Enzymes that cut full_seq exactly once, with that cut landing inside the window. Positions come..."""
+    """Enzymes that cut full_seq exactly once, with that cut landing inside the window."""
     full_seq = full_seq.upper()
     analysis = Analysis(_BATCH, Seq(full_seq), linear=True)
     raw = analysis.full()
@@ -79,7 +79,7 @@ def design_flanking_primer(
     max_len: int = 100,
     extended_tm_max: float = 56.0,
 ) -> tuple[str, int, int, float, bool]:
-    """Design a flanking primer starting at a restriction cut and walking in towards the mutation...."""
+    """Design a flanking primer starting at a restriction cut and walking in towards the mutation."""
     tm_lo, tm_hi = tm_range
     extended_candidate = None
 
@@ -163,10 +163,10 @@ def print_neb_table() -> None:
     print(f"{'-'*10} {'-'*10} {'-'*12} {'-'*50}")
     for enz in PREFERRED_ENZYMES:
         info = NEB_CATALOG.get(enz, {})
-        cat  = info.get("cat", "—")
-        hf   = info.get("hf") or "—"
+        cat  = info.get("cat", "-")
+        hf   = info.get("hf") or "-"
         note = info.get("note", "")
-        hf_str = hf if hf == "—" else f"{hf} (HF)"
+        hf_str = hf if hf == "-" else f"{hf} (HF)"
         print(f"  {enz:<10} {cat:<10} {hf_str:<14} {note}")
     print()
     print("All enzymes available at neb.com  |  HF = High-Fidelity (less star activity)")
@@ -178,7 +178,7 @@ def rank_candidates(
     target_tm: float = 51.0,
     preferred: list[str] | None = None,
 ) -> list[CandidateSite]:
-    """Sort candidates by a four-key priority: 1. In-range Tm (48-54°C) before extended-range Tm..."""
+    """Sort candidates, best first."""
     pref = _PREF_RANK if preferred is None else {e: i for i, e in enumerate(preferred)}
     pref_default = len(pref)
     return sorted(

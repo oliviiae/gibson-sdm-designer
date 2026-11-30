@@ -1,4 +1,4 @@
-"""Tests for Part 4 — Primer B/C boundary and overlap design."""
+"""Tests for Part 4 - Primer B/C boundary and overlap design."""
 
 from Bio.Seq import Seq
 
@@ -28,7 +28,6 @@ TEST_SEQ = "ATCGATCGAT" + "".join(_ORF_CODONS) + "GCTAGCTAGCTAGCTAG"
 # ---------------------------------------------------------------------------
 
 def _annotate_seq(seq: str, marks: dict[int, str], window: int = 5) -> str:
-    """Return a view of seq with tick marks at specified positions. marks = {abs_pos: label}"""
     lines = [seq]
     ruler = [" "] * len(seq)
     for pos, label in marks.items():
@@ -45,7 +44,7 @@ def _annotate_seq(seq: str, marks: dict[int, str], window: int = 5) -> str:
 
 def test_find_bc_overlap_basic():
     """find_bc_overlap should return a window of correct length and Tm."""
-    print("\n[Part 4] find_bc_overlap — basic")
+    print("\n[Part 4] find_bc_overlap - basic")
     seq = "GCGCATGCGCATGCGCATGCGCAT"   # all GC → Tm = 4 per base
     ov, start, end, tm_fwd, tm_rc = find_bc_overlap(
         seq, search_from=0, min_len=12, tm_range=(48, 54)
@@ -69,7 +68,7 @@ def test_find_bc_overlap_tm_rc_symmetry():
 
 def test_design_bc_primers_k15e():
     """Full B/C design on the K15E mutation."""
-    print("\n[Part 4] design_bc_primers — K15E")
+    print("\n[Part 4] design_bc_primers - K15E")
 
     mutated_seq, changed_pos, orig_codon, new_codon = find_codon_and_mutate(
         TEST_SEQ, _ORF_START, aa_position=15, new_aa="E"
@@ -86,7 +85,7 @@ def test_design_bc_primers_k15e():
     print()
     print(f"  ── Primer B ──────────────────────────────────────────────")
     print(f"  Template  : 5'-{result.primer_b_fwd}-3'  (fwd strand reference)")
-    print(f"  Sequence  : 5'-{result.primer_b}-3'  (antisense — order this)")
+    print(f"  Sequence  : 5'-{result.primer_b}-3'  (antisense - order this)")
     print(f"  Length    : {len(result.primer_b)} bp")
     print(f"  Tm        : {result.tm_b} °C")
     print(f"  Position  : [{result.b_start}, {result.b_end})  "
@@ -102,7 +101,7 @@ def test_design_bc_primers_k15e():
 
     print()
     print(f"  ── Primer C ──────────────────────────────────────────────")
-    print(f"  Sequence  : 5'-{result.primer_c}-3'  (sense — order this)")
+    print(f"  Sequence  : 5'-{result.primer_c}-3'  (sense - order this)")
     print(f"  Length    : {len(result.primer_c)} bp")
     print(f"  Tm (full) : {result.tm_c_full} °C  (overlap + annealing tail)")
     print(f"  Tm (anneal): {result.tm_c_anneal} °C  (unique downstream region only)")
@@ -145,7 +144,7 @@ def test_design_bc_primers_k15e():
     assert result.tm_b >= 48, f"Tm_B {result.tm_b} unexpectedly low"
 
     # The overlap itself (not necessarily all of primer B) must be in range
-    # and start/end on G/C — this is the actual protocol requirement.
+    # and start/end on G/C - this is the actual protocol requirement.
     assert 48 <= result.tm_overlap_fwd <= 54, \
         f"Overlap Tm {result.tm_overlap_fwd} outside target window"
     assert result.overlap_seq[0] in "GC", "Overlap must start with G/C"
@@ -172,8 +171,7 @@ def test_design_bc_primers_k15e():
 
 
 def test_design_bc_primers_overlap_covers_mutation():
-    """When the mutation is far downstream (near the 3' end of the sequence), the overlap should still..."""
-    print("\n[Part 4] Overlap always covers mutation — aa47 K→E")
+    print("\n[Part 4] Overlap always covers mutation - aa47 K→E")
     mutated_seq, changed_pos, orig, new = find_codon_and_mutate(
         TEST_SEQ, _ORF_START, aa_position=47, new_aa="E"
     )
@@ -187,7 +185,6 @@ def test_design_bc_primers_overlap_covers_mutation():
 
 
 def test_overlap_covers_mutation_every_position():
-    """Regression: the overlap is the region primers B and C SHARE, so it must both end past the..."""
     print("\n[Part 4] Overlap covers mutation at EVERY position")
     n_aa = len(_ORF_CODONS) - 1
     checked = 0

@@ -1,4 +1,4 @@
-"""Test the new auto-widening behavior: 1. Diagnostic restriction site search widens outward when..."""
+"""Tests for the auto-widening of the silent mutation search."""
 
 import random
 from pipeline import design_mutation_primers
@@ -22,7 +22,7 @@ def _flank(n, seed):
 
 
 def test_ad_window_widening_with_larger_construct():
-    """Build a 6000 bp construct (much bigger flanks). The default 700-1000 bp window may or may not..."""
+    """Build a 6000 bp construct (much bigger flanks)."""
     print("\n[Widening] A/D window auto-expansion on a large construct")
     big = _flank(2900, 7) + _CORE + _flank(2900, 17)
     orf_start = 2900 + _ORF_START_IN_CORE
@@ -39,8 +39,7 @@ def test_ad_window_widening_with_larger_construct():
 
 
 def test_diagnostic_widening_reports_when_used():
-    """Run the standard 2000 bp K15E case (known to require a silent mutation at aa16, well within the..."""
-    print("\n[Widening] Diagnostic search — default window suffices for K15E")
+    print("\n[Widening] Diagnostic search - default window suffices for K15E")
     seq = _flank(895, 42) + _CORE + _flank(895, 99)
     orf_start = 895 + _ORF_START_IN_CORE
 
@@ -55,7 +54,6 @@ def test_diagnostic_widening_reports_when_used():
 
 
 def test_diagnostic_widening_triggers_and_finds_site():
-    """Construct a sequence where the immediate ±9nt window around the mutation has NO synonymous codon..."""
     print("\n[Widening] Diagnostic search forced to widen via tiny initial flank")
     seq = _flank(895, 42) + _CORE + _flank(895, 99)
     orf_start = 895 + _ORF_START_IN_CORE
@@ -73,7 +71,7 @@ def test_diagnostic_widening_triggers_and_finds_site():
         assert widen_warnings, "Expected a widening warning since flank started at 0"
         print(f"  Widening warning present: {widen_warnings[0][:80]}  PASS")
     else:
-        print("  (mutation itself supplied a diagnostic site or none found at all — "
+        print("  (mutation itself supplied a diagnostic site or none found at all - "
               "either is an acceptable outcome for this synthetic test)  PASS")
 
 

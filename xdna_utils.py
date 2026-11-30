@@ -50,7 +50,7 @@ def read_xdna_sequence(path: str, min_run_len: int = 30) -> XdnaReadResult:
         if second_len >= 0.9 * len(best_seq):
             raise ValueError(
                 f"Found multiple DNA-like runs of similar length in {path} "
-                f"({len(best_seq)} bp and {second_len} bp) — cannot "
+                f"({len(best_seq)} bp and {second_len} bp) - cannot "
                 f"confidently determine which is the construct sequence. "
                 f"Export to FASTA from your sequence viewer instead."
             )
@@ -73,7 +73,7 @@ def read_xdna_sequence(path: str, min_run_len: int = 30) -> XdnaReadResult:
 def print_verification(result: XdnaReadResult, path: str) -> None:
     """Print a human-checkable summary so the user can confirm before trusting the result."""
     print(f"\n  ⚠  Reading .xdna file: {path}")
-    print(f"  This format has no public spec — please verify the numbers below")
+    print(f"  This format has no public spec - please verify the numbers below")
     print(f"  against your sequence viewer (SnapGene / Serial Cloner / ApE) before")
     print(f"  ordering any primers based on this sequence.\n")
     print(f"    File size        : {result.file_size} bytes")

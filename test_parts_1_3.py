@@ -106,7 +106,7 @@ def test_part1_wrong_aa():
     try:
         find_codon_and_mutate(TEST_SEQ, _ORF_START, aa_position=3, new_aa="E")
         # position 3 is already GAA = E
-        print("[Part 1] should have raised ValueError for E3E — FAIL")
+        print("[Part 1] should have raised ValueError for E3E - FAIL")
     except ValueError as exc:
         print(f"\n[Part 1] Already-same-AA guard: {exc}  PASS")
 
@@ -201,7 +201,6 @@ def test_part3_silent_sites():
 # ---------------------------------------------------------------------------
 
 def test_interrupted_palindrome_enzymes_available():
-    """Enzymes whose recognition site contains an N spacer (BstXI CCANNNNNNTGG, SfiI, DraIII, BglI..."""
     from restriction_utils import _BATCH
     names = {str(e) for e in _BATCH}
     for enz in ("BstXI", "SfiI", "DraIII", "BglI", "AlwNI", "XmnI"):
@@ -210,7 +209,6 @@ def test_interrupted_palindrome_enzymes_available():
 
 
 def test_mutation_codon_preferred_over_silent():
-    """Least nucleotide change wins: if the mutation codon alone yields a usable diagnostic, the design..."""
     from pipeline import design_mutation_primers
     from restriction_utils import count_sites
     seq = TEST_SEQ

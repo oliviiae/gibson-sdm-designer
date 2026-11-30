@@ -7,7 +7,6 @@ from Bio.Seq import Seq
 
 
 def _specified_bases(site: str) -> int:
-    """How many bases of a site are actually fixed. BstXI's CCANNNNNNTGG is 12 characters long but..."""
     return sum(1 for c in site.upper() if c != "N")
 
 
@@ -24,7 +23,6 @@ _BATCH = _make_batch()
 
 
 def _compute_max_flank(batch) -> int:
-    """Furthest any enzyme in the batch cuts from the start of its own site. MmeI and NmeAIII cut tens..."""
     max_flank = 0
     for e in batch:
         offset = max(abs(e.fst5), abs(e.fst3))
@@ -46,7 +44,7 @@ _ENZYME_BY_NAME = {str(e): e for e in _BATCH}
 
 
 def count_sites(seq: str, enzyme_name: str) -> list[int]:
-    """Cut positions for one named enzyme, 1-based. Use this instead of scan_sites when you only care..."""
+    """Cut positions for one named enzyme, 1-based."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
         return []
@@ -58,7 +56,7 @@ def count_sites(seq: str, enzyme_name: str) -> list[int]:
 def predict_gel_bands(
     seq: str, enzyme_name: str, circular: bool = True,
 ) -> list[int]:
-    """Fragment sizes you would see on a gel after cutting seq with one enzyme. Plasmids are circular..."""
+    """Fragment sizes you would see on a gel after cutting seq with one enzyme."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
         return []
@@ -85,7 +83,7 @@ def gained_lost_sites(
     seq_before: str,
     seq_after: str,
 ) -> dict[str, dict[str, list[int]]]:
-    """Compare restriction maps of two sequences. Returns {'gained': {name: [pos, ...]}, 'lost': {name..."""
+    """Compare restriction maps of two sequences."""
     before = scan_sites(seq_before)
     after = scan_sites(seq_after)
 
@@ -116,7 +114,6 @@ _STOP = set(_CT.standard_dna_table.stop_codons)
 
 
 def _synonymous_codons(codon: str) -> list[str]:
-    """All codons (including original) that encode the same amino acid."""
     codon = codon.upper()
     if codon in _STOP:
         return [codon]
@@ -136,7 +133,6 @@ def find_silent_restriction_sites(
     window_start: int,
     window_end: int,
 ) -> list[dict]:
-    """Find single-codon silent mutations inside [window_start, window_end) that create or destroy a..."""
     seq = seq.upper()
     results = []
 
@@ -210,7 +206,7 @@ _METHYL_MOTIF_LEN = {"Dam (GATC)": 4, "Dcm (CCWGG)": 5}
 
 
 def methylation_overlaps(seq: str, enzyme_name: str, near_start: int, near_end: int) -> list[str]:
-    """Which E. coli methylation motifs, Dam GATC or Dcm CCWGG, overlap this enzyme's sites between..."""
+    """Which Dam/Dcm methylation motifs overlap this enzyme's sites."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
         return []
@@ -238,7 +234,6 @@ _MAX_READABLE_BANDS = 12     # beyond this a digest is a smear
 
 
 def _comigrates(band: int, lane: list[int]) -> bool:
-    """True if another band in the same lane runs too close to this one."""
     near = sum(1 for other in lane
                if abs(other - band) <= _MIN_BAND_SEPARATION * max(other, band))
     return near > 1   # itself, plus at least one other
@@ -250,7 +245,6 @@ def gel_pattern_change(
     enzyme_name: str,
     circular: bool = True,
 ) -> dict:
-    """Digest wild type and mutant with one enzyme and say whether you could actually tell them apart..."""
     from collections import Counter
 
     wt = predict_gel_bands(wt_seq, enzyme_name, circular)
@@ -267,7 +261,7 @@ def gel_pattern_change(
     info["lost_bands"], info["gained_bands"] = lost, gained
 
     if not lost and not gained:
-        info["reason"] = "digest pattern is identical — nothing to see"
+        info["reason"] = "digest pattern is identical - nothing to see"
         return info
     if max(len(wt), len(mut)) > _MAX_READABLE_BANDS:
         info["reason"] = f"too many fragments ({max(len(wt), len(mut))}) to read"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sdm_design.py — Gibson site-directed mutagenesis primer designer."""
+"""sdm_design.py - Gibson site-directed mutagenesis primer designer."""
 
 import argparse
 import json
@@ -77,7 +77,7 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="Maximum Tm (°C) for primer design. Default: 54.")
     p.add_argument("--min-overlap", type=int, default=16,
                    help="Minimum B/C overlap length in bp. Default: 16 "
-                        "(the protocol's stated minimum — do not go below "
+                        "(the protocol's stated minimum - do not go below "
                         "this). Raising it does not fix a low primer-C "
                         "annealing Tm warning and can make it worse; it's "
                         "mainly useful if you want a longer/stronger overlap "
@@ -99,13 +99,12 @@ def _build_parser() -> argparse.ArgumentParser:
                         "restriction enzymes, then exit.")
     p.add_argument("--output", "-o", metavar="FILE",
                    help="Also save the report to FILE (same content as printed "
-                        "to the console — JSON if --json is set, otherwise the "
+                        "to the console - JSON if --json is set, otherwise the "
                         "formatted report).")
     return p
 
 
 def _resolve_mutations(args: argparse.Namespace) -> list[tuple[str, int, str]]:
-    """Return a list of (original_aa, position, new_aa) tuples — one entry for a single mutation..."""
     if args.mutation:
         try:
             return parse_mutation_labels(args.mutation)
@@ -171,7 +170,6 @@ def _read_xdna(path: str) -> str:
 
 
 def _read_sequence_file(path: str) -> str:
-    """Dispatch to the right reader based on file extension."""
     if path.lower().endswith(".xdna"):
         return _read_xdna(path)
     return _read_fasta(path)
@@ -208,7 +206,7 @@ def _print_seq_with_cuts(
     seq: str, frag_start: int, cuts: list, unit: str = "this fragment",
     mutation_ranges: list[tuple[int, int, str]] | None = None,
 ):
-    """Print seq with a caret marking each restriction enzyme's cut position. cuts: list of..."""
+    """Print seq with a caret marking each restriction enzyme's cut position."""
     print(f"      {seq}")
     markers = [" "] * len(seq)
     labels = []
@@ -241,7 +239,6 @@ def _print_seq_with_cuts(
 
 
 def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
-    """Every restriction cut site actually relevant to this design: primer A's site, primer D's site..."""
     cuts: list[tuple[int | None, str | None]] = []
     if result.primer_A:
         cuts.append((result.primer_A.cut_pos, f"{result.primer_A.enzyme} (primer A)"))
@@ -255,7 +252,6 @@ def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
 
 
 def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
-    """Wrap each [start, end) span in seq with [ ]. spans may be unsorted/adjacent."""
     out = seq
     for start, end in sorted(spans, key=lambda s: -s[0]):
         out = out[:start] + "[" + out[start:end] + "]" + out[end:]
@@ -263,7 +259,6 @@ def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
 
 
 def _bracket_spans_styled(seq: str, spans: list[tuple[int, int, str, str]]) -> str:
-    """Like _bracket_spans, but each span carries its own (open, close) bracket pair — e.g. "[","]" for..."""
     out = seq
     for start, end, ochar, cchar in sorted(spans, key=lambda s: -s[0]):
         out = out[:start] + ochar + out[start:end] + cchar + out[end:]
@@ -278,7 +273,6 @@ def _mark_primer_mutations(
     changed_positions: list[int],
     silent_range: tuple[int, int, str, str] | None = None,
 ) -> str:
-    """Bracket the mutated nucleotide(s) within a primer B/C oligo — [x] for the target mutation, {x}..."""
     spans = []
     for pos in changed_positions:
         if template_start <= pos < template_end:
@@ -296,7 +290,6 @@ def _mark_primer_mutations(
 
 
 def _print_mutated_region(result, aa_flank: int = 15):
-    """Print the mutated ORF's DNA and translated protein for a window around the mutation(s), with the..."""
     if not result.mutated_sequence or not result.mutation_positions:
         return
 
@@ -357,7 +350,7 @@ def _print_mutated_region(result, aa_flank: int = 15):
 def _print_formatted(result, show_all_candidates: bool):
     print()
     print(_hr("═"))
-    print(f"  Gibson Primer Designer — {result.mutation_label}")
+    print(f"  Gibson Primer Designer - {result.mutation_label}")
     print(_hr("═"))
 
     # Warnings / errors at the top
@@ -381,14 +374,14 @@ def _print_formatted(result, show_all_candidates: bool):
     print(f"\n  {_hr()}")
     print(f"  Diagnostic restriction site")
     if result.diagnostic is None:
-        print("    None found — restriction verification unavailable")
+        print("    None found - restriction verification unavailable")
     else:
         d = result.diagnostic
         src = "(from mutation)" if d.source == "mutation" else \
               (f"(silent mutation: aa{d.silent_aa_index} "
                f"{d.silent_original_codon}→{d.silent_new_codon}, "
                f"{d.silent_changes} nt change)")
-        print(f"    Enzyme : {d.enzyme}  —  site {d.effect.upper()}  {src}")
+        print(f"    Enzyme : {d.enzyme}  -  site {d.effect.upper()}  {src}")
 
         if result.wt_gel_bands or result.mutant_gel_bands:
             wt_str  = " + ".join(f"{b:,} bp" for b in result.wt_gel_bands)
@@ -401,7 +394,7 @@ def _print_formatted(result, show_all_candidates: bool):
             if len(result.wt_gel_bands) <= 1 or len(result.mutant_gel_bands) <= 1:
                 print(f"      Note: a single-band result of the whole plasmid length "
                       f"can mean either 0 cut sites (still circular/supercoiled) or "
-                      f"exactly 1 (linearized) — same reported size, but these run "
+                      f"exactly 1 (linearized) - same reported size, but these run "
                       f"differently on a real gel.")
 
     diff = result.cut_site_diff or {}
@@ -520,7 +513,7 @@ def _print_formatted(result, show_all_candidates: bool):
         ]
         if mut_cuts:
             print(f"\n  {_hr()}")
-            print(f"  Full restriction digest map — mutant  "
+            print(f"  Full restriction digest map - mutant  "
                   f"({len(mut_cuts)} sites, {len(mut_map)} enzymes, "
                   f"{len(result.mutated_sequence)} bp)")
             _print_seq_with_cuts(result.mutated_sequence, 0, mut_cuts, unit="full construct")
@@ -532,7 +525,7 @@ def _print_formatted(result, show_all_candidates: bool):
         ]
         if wt_cuts:
             print(f"\n  {_hr()}")
-            print(f"  Full restriction digest map — wild type  "
+            print(f"  Full restriction digest map - wild type  "
                   f"({len(wt_cuts)} sites, {len(wt_map)} enzymes, "
                   f"{len(result.original_sequence)} bp)")
             _print_seq_with_cuts(result.original_sequence, 0, wt_cuts, unit="wild-type construct")
@@ -579,7 +572,7 @@ def _print_formatted(result, show_all_candidates: bool):
     print("  Verification")
 
     def _vline(label, passed, detail):
-        icon = "✓ PASS" if passed else ("✗ FAIL" if passed is False else "— SKIP")
+        icon = "✓ PASS" if passed else ("✗ FAIL" if passed is False else "- SKIP")
         print(f"    {label:<26} {icon}")
         if passed is False or (passed is None and detail):
             print(f"      {detail}")
@@ -589,7 +582,7 @@ def _print_formatted(result, show_all_candidates: bool):
 
     print(f"\n  {_hr('═')}")
     overall_icon = "✓ PASS" if result.overall_passed else \
-                   ("— INCOMPLETE" if result.overall_passed is None else "✗ FAIL")
+                   ("- INCOMPLETE" if result.overall_passed is None else "✗ FAIL")
     print(f"  Overall                        {overall_icon}")
     print(f"  {_hr('═')}")
     print()
@@ -604,7 +597,6 @@ def _find_all_orfs(
     top_n: int = 5,
     min_aa: int = 20,
 ) -> list[tuple[int, int]]:
-    """Return up to top_n (0-based nt start, translated aa length) ORF candidates, sorted by translated..."""
     from Bio.Seq import Seq as _Seq
     orfs = []
     pos = 0
@@ -633,13 +625,13 @@ def _resolve_orf_start(sequence: str, args: argparse.Namespace) -> int:
 
     candidates = _find_all_orfs(sequence, top_n=5, min_aa=20)
     if not candidates:
-        # Every ATG failed the min_aa=20 sanity check — fall back to any ATG
+        # Every ATG failed the min_aa=20 sanity check - fall back to any ATG
         # at all rather than dead-ending, but say so plainly.
         candidates = _find_all_orfs(sequence, top_n=5, min_aa=1)
         if not candidates:
             sys.exit("ERROR: No ATG start codon found anywhere in the sequence. "
                       "Supply --orf-start manually if you know the ORF position.")
-        print("WARNING: No ATG produces a protein ≥20 aa — the sequence may not "
+        print("WARNING: No ATG produces a protein ≥20 aa - the sequence may not "
               "contain a real ORF, or is truncated/wrong-frame. Showing the "
               "longest available ATG(s) anyway.", file=sys.stderr)
 
@@ -658,7 +650,7 @@ def _resolve_orf_start(sequence: str, args: argparse.Namespace) -> int:
         print(f"  {i}. nt {start}  ({length} aa){marker}", file=sys.stderr)
 
     prompt = (
-        f"\nPick one — type just the list number (e.g. \"1\"), "
+        f"\nPick one - type just the list number (e.g. \"1\"), "
         f"or press Enter for the longest ORF (option 1, nt {best_start}): "
     )
     while True:
@@ -677,7 +669,7 @@ def _resolve_orf_start(sequence: str, args: argparse.Namespace) -> int:
             print(f"  '{n}' isn't one of the list numbers 1-{len(candidates)}. "
                   f"Try again, or press Enter for the default.", file=sys.stderr)
             continue
-        print(f"  Didn't understand '{raw}' — please type just a single number "
+        print(f"  Didn't understand '{raw}' - please type just a single number "
               f"from 1-{len(candidates)}, or press Enter for the default.",
               file=sys.stderr)
 
@@ -721,7 +713,7 @@ def main(argv: list[str] | None = None):
     sequence = _read_sequence_file(args.fasta_file)
 
     # Resolve ORF start once, up front, for both --find and single-mutation
-    # modes — prompting interactively if not supplied via --orf-start.
+    # modes - prompting interactively if not supplied via --orf-start.
     args.orf_start = _resolve_orf_start(sequence, args)
 
     # ── --find mode: list positions where primer design will actually work ──
@@ -772,7 +764,7 @@ def main(argv: list[str] | None = None):
                                  "verification did not confirm an overall PASS"))
             else:
                 if r.diagnostic is None:
-                    note = " [no diagnostic site — translation-only check]"
+                    note = " [no diagnostic site - translation-only check]"
                 elif r.diagnostic.source == "silent_mutation":
                     note = (f" [needs silent aa{r.diagnostic.silent_aa_index} "
                             f"{r.diagnostic.silent_original_codon}→"
@@ -794,7 +786,7 @@ def main(argv: list[str] | None = None):
             extended_search_used = True
             for pos_1, codon, fail_reason in list(failing):
                 if "flanking restriction site" in fail_reason:
-                    # A/D primer failure — wider silent search won't help; skip
+                    # A/D primer failure - wider silent search won't help; skip
                     continue
                 r2 = design_mutation_primers(
                     sequence, pos_1, orig_aa_f, new_aa_f,
@@ -816,7 +808,7 @@ def main(argv: list[str] | None = None):
                             f"for {r2.diagnostic.enzyme} diagnostic site]"
                         )
                     else:
-                        note = " [no diagnostic site — translation-only check]"
+                        note = " [no diagnostic site - translation-only check]"
                     working.append((pos_1, codon, note))
                     failing = [(p, c, rr) for p, c, rr in failing if p != pos_1]
 

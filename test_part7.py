@@ -1,4 +1,4 @@
-"""Part 7 tests — pipeline function and CLI."""
+"""Part 7 tests - pipeline function and CLI."""
 
 import json
 import random
@@ -41,7 +41,6 @@ def _write_fasta(seq: str, path: str, name: str = "test_construct"):
         f.write(f">{name}\n{seq}\n")
 
 def _run_cli(*args):
-    """Run sdm_design.py as a subprocess; return (returncode, stdout, stderr)."""
     result = subprocess.run(
         [sys.executable, "sdm_design.py", *args],
         capture_output=True, text=True
@@ -70,7 +69,7 @@ def test_parse_mutation_label():
     for label in bad:
         try:
             parse_mutation_label(label)
-            print(f"  {label!r}: expected ValueError — FAIL")
+            print(f"  {label!r}: expected ValueError - FAIL")
         except ValueError:
             print(f"  {label!r}: correctly raised ValueError  PASS")
 
@@ -80,7 +79,7 @@ def test_parse_mutation_label():
 # ---------------------------------------------------------------------------
 
 def test_pipeline_happy_path():
-    print("\n[Part 7] design_mutation_primers — K15E happy path (explicit orf_start)")
+    print("\n[Part 7] design_mutation_primers - K15E happy path (explicit orf_start)")
     r = design_mutation_primers(CONSTRUCT, 15, "K", "E", orf_start=ORF_START)
 
     assert r.errors == [], f"Unexpected errors: {r.errors}"
@@ -113,7 +112,7 @@ def test_pipeline_happy_path():
 # ---------------------------------------------------------------------------
 
 def test_auto_detect_orf():
-    print("\n[Part 7] ORF auto-detection — unambiguous sequence")
+    print("\n[Part 7] ORF auto-detection - unambiguous sequence")
     # Build a short sequence with exactly one ATG where aa15 is K
     core = "ATCGATCGAT" + "".join(_ORF_CODONS) + "GCTAGCTAGCTAGCTAG"
     unambiguous = _flank(895, 11) + core + _flank(895, 13)
@@ -133,7 +132,7 @@ def test_auto_detect_orf():
 
 
 def test_result_to_dict():
-    print("\n[Part 7] result_to_dict — JSON serialisability")
+    print("\n[Part 7] result_to_dict - JSON serialisability")
     r = design_mutation_primers(CONSTRUCT, 15, "K", "E", orf_start=ORF_START)
     d = result_to_dict(r)
     serialised = json.dumps(d)   # raises if non-serialisable objects remain
@@ -204,7 +203,7 @@ def test_no_flanking_sites_warning():
 # ---------------------------------------------------------------------------
 
 def test_cli_formatted():
-    print("\n[Part 7] CLI — formatted output")
+    print("\n[Part 7] CLI - formatted output")
     with tempfile.NamedTemporaryFile(suffix=".fasta", mode="w",
                                     delete=False) as fh:
         fh.write(f">construct\n{CONSTRUCT}\n")
@@ -225,7 +224,7 @@ def test_cli_formatted():
 
 
 def test_cli_json():
-    print("\n[Part 7] CLI — JSON output")
+    print("\n[Part 7] CLI - JSON output")
     with tempfile.NamedTemporaryFile(suffix=".fasta", mode="w",
                                     delete=False) as fh:
         fh.write(f">construct\n{CONSTRUCT}\n")
@@ -244,7 +243,7 @@ def test_cli_json():
 
 
 def test_cli_error_exit():
-    print("\n[Part 7] CLI — error exit code on bad input")
+    print("\n[Part 7] CLI - error exit code on bad input")
     with tempfile.NamedTemporaryFile(suffix=".fasta", mode="w",
                                      delete=False) as fh:
         fh.write(f">construct\n{CONSTRUCT}\n")

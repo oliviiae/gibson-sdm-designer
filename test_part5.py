@@ -1,4 +1,4 @@
-"""Tests for Part 5 — Flanking primers A and D."""
+"""Tests for Part 5 - Flanking primers A and D."""
 
 import random
 from Bio.Seq import Seq
@@ -54,7 +54,6 @@ assert LONG_SEQ[_ORF_START: _ORF_START + 3] == "ATG", "ORF start codon check"
 # ---------------------------------------------------------------------------
 
 def _setup_bc() -> tuple[str, list[int], int, int]:
-    """Returns (mutated_long_seq, changed_positions, b_start, c_end)."""
     mutated_seq, changed_pos, _, _ = find_codon_and_mutate(
         LONG_SEQ, _ORF_START, aa_position=15, new_aa="E"
     )
@@ -120,7 +119,7 @@ def test_design_flanking_primer():
     assert start == mock_cut, "Primer A must start at the cut site"
     assert end > start
     # Per protocol, A/D only require Tm 48-54°C and >=16nt overlap with the
-    # vector — no G/C-ending requirement (that's specific to B/C, step 1b).
+    # vector - no G/C-ending requirement (that's specific to B/C, step 1b).
     assert len(primer) >= 16
     print("  Primer A mock  PASS")
 
@@ -139,7 +138,7 @@ def test_design_flanking_primer():
 
 
 def test_design_ad_primers_full():
-    print("\n[Part 5] design_ad_primers — K15E on 2000 bp construct")
+    print("\n[Part 5] design_ad_primers - K15E on 2000 bp construct")
     mutated_seq, changed_pos, b_start, c_end = _setup_bc()
 
     result_a, result_d = design_ad_primers(
@@ -209,11 +208,11 @@ def test_design_ad_primers_full():
 def test_window_boundary_clamping():
     """Construct too short on one side should clamp windows to sequence edges."""
     print("\n[Part 5] window boundary clamping")
-    short_seq = LONG_SEQ[:300]  # only 300 bp — no room for 700 bp upstream window
+    short_seq = LONG_SEQ[:300]  # only 300 bp - no room for 700 bp upstream window
     mutated_short, changed_pos, _, _ = find_codon_and_mutate(
         # Use a position early in the short sequence by faking a 30 bp ORF start
         short_seq, 10, 1, "E"
-    ) if False else (short_seq, [15], 15, 200)   # mock — no real ORF here
+    ) if False else (short_seq, [15], 15, 200)   # mock - no real ORF here
 
     # Only test that design_ad_primers doesn't raise for a tiny b_start
     result_a, result_d = design_ad_primers(

@@ -48,7 +48,6 @@ assert len(ORIGINAL_SEQ) == 2000
 # ---------------------------------------------------------------------------
 
 def _apply_silent_mutation(seq: str, orf_start: int, codon_abs: int, new_codon: str) -> str:
-    """Replace the codon at codon_abs (0-based absolute) with new_codon."""
     seq = seq.upper()
     return seq[:codon_abs] + new_codon.upper() + seq[codon_abs + 3:]
 
@@ -74,7 +73,7 @@ def test_assemble_product():
     expected = mutated[a_start:d_end]
     assert assembled == expected, "Assembled product doesn't match direct slice"
     assert len(assembled) == d_end - a_start
-    print(f"  Length {len(assembled)} bp — matches direct slice  PASS")
+    print(f"  Length {len(assembled)} bp - matches direct slice  PASS")
 
 
 def test_translate_orf():
@@ -88,7 +87,7 @@ def test_translate_orf():
 
 
 def test_verify_mutation_pass():
-    print("\n[Part 6] verify_mutation — K15E should PASS")
+    print("\n[Part 6] verify_mutation - K15E should PASS")
     mutated, changed_pos, _, _ = find_codon_and_mutate(
         ORIGINAL_SEQ, ORF_START, 15, "E"
     )
@@ -108,11 +107,11 @@ def test_verify_mutation_pass():
 
 
 def test_verify_mutation_fail_wrong_aa():
-    print("\n[Part 6] verify_mutation — wrong AA should FAIL")
+    print("\n[Part 6] verify_mutation - wrong AA should FAIL")
     # Pass the unmutated sequence as the 'assembled' product
     result = verify_mutation(
         original_seq=ORIGINAL_SEQ,
-        assembled_seq=ORIGINAL_SEQ,   # same — no mutation applied
+        assembled_seq=ORIGINAL_SEQ,   # same - no mutation applied
         orf_start_in_original=ORF_START,
         orf_start_in_assembled=ORF_START,
         aa_position=15,
@@ -182,14 +181,14 @@ def test_end_to_end():
         applied_seq = _apply_silent_mutation(
             mutated_seq, ORF_START, hit["position"], hit["new_codon"]
         )
-        print(f"\n    No site from mutation alone — applying silent mutation "
+        print(f"\n    No site from mutation alone - applying silent mutation "
               f"aa{hit['aa_index']} {hit['original_codon']}→{hit['new_codon']} "
               f"({hit['changes']} change) to create {diagnostic_enzyme} site")
     else:
         diagnostic_enzyme = None
         diagnostic_expected = True
         applied_seq = mutated_seq
-        print("    No diagnostic site available — skipping restriction check")
+        print("    No diagnostic site available - skipping restriction check")
 
     # ── Part 4: B/C primers ───────────────────────────────────────────────
     bc = design_bc_primers(applied_seq, changed_pos)
@@ -219,7 +218,7 @@ def test_end_to_end():
               f"5'-{t.primer_seq}-3'")
 
     if result_a.top is None or result_d.top is None:
-        print("    WARNING: missing primer A or D — skipping full report")
+        print("    WARNING: missing primer A or D - skipping full report")
         return
 
     # ── Part 6: assembly and verification ────────────────────────────────
