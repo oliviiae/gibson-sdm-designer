@@ -1,13 +1,4 @@
-"""
-End-to-end test: Parts 1-6 in sequence.
-
-Mutation: K15E (AAA→GAA) in the 2000 bp construct from test_part5.py.
-
-For the restriction site check we use a silent mutation at aa16 that
-creates an ApaLI / Alw44I site (GTC→GTG), which was identified in
-Part 3's find_silent_restriction_sites scan.  We apply it on top of
-the K15E codon change before running the assembly.
-"""
+"""End-to-end test: Parts 1-6 in sequence."""
 
 import random
 from Bio.Seq import Seq

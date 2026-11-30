@@ -1,10 +1,4 @@
-"""
-Part 6: rebuild the Gibson product and check the design end to end.
-
-Reassembles fragments ab and cd into the product you would get at the
-bench, translates it, and confirms the intended amino acid changed while
-nothing else did. Also checks the diagnostic enzyme behaves as designed.
-"""
+"""Part 6: rebuild the Gibson product and check the design end to end."""
 
 from __future__ import annotations
 
@@ -22,16 +16,7 @@ def assemble_product(
     overlap_start: int,
     overlap_end: int,
 ) -> str:
-    """
-    Rebuild the assembled product from the two PCR fragments.
-
-    Fragment ab runs from primer A's start to the end of the overlap, and
-    fragment cd from the start of the overlap to primer D's end, so they
-    share the overlap. In the reaction the exonuclease chews back both
-    ends to expose matching single strands, and after annealing and
-    fill-in the overlap is present once. The result is simply
-    primer_a_start through primer_d_end.
-    """
+    """Rebuild the assembled product from the two PCR fragments."""
     mutated_seq = mutated_seq.upper()
     overlap_len = overlap_end - overlap_start
 
@@ -57,11 +42,7 @@ def assemble_product(
 # Translation
 
 def translate_orf(seq: str, orf_start: int) -> str:
-    """
-    Translate the ORF that begins at orf_start (0-based index within seq).
-    Stops at the first in-frame stop codon, which is not included.
-    Raises ValueError if orf_start is out of range.
-    """
+    """Translate the ORF that begins at orf_start (0-based index within seq). Stops at the first..."""
     seq = seq.upper()
     if orf_start < 0:
         raise ValueError(f"orf_start {orf_start} is negative")
@@ -152,19 +133,7 @@ def verify_mutation(
     original_aa: str | list[str],
     new_aa: str | list[str],
 ) -> MutationCheck:
-    """
-    Translate both sequences and compare the proteins.
-
-    aa_position, original_aa and new_aa each take a single value or equal
-    length lists, for a double mutation sharing one primer set.
-    original_aa is taken for symmetry with the rest of the pipeline but
-    isn't used: the wild-type protein already encodes it, so the scan for
-    unexpected changes covers it.
-
-    The check passes only if every position became the amino acid asked
-    for and nothing else changed. extra_changes lists anything unexpected,
-    per_mutation the detail for each position.
-    """
+    """Translate both sequences and compare the proteins."""
     positions = list(aa_position) if isinstance(aa_position, (list, tuple)) else [aa_position]
     new_aas   = list(new_aa)      if isinstance(new_aa, (list, tuple))      else [new_aa]
     if len(positions) != len(new_aas):
@@ -181,10 +150,6 @@ def verify_mutation(
     for pos, exp_aa in zip(positions, new_aas):
         aa_idx = pos - 1   # 0-based
         if exp_aa == "*":
-            # Stop codons need checking differently. translate_orf drops
-            # the stop itself, so '*' never appears in the protein; what
-            # shows a nonsense mutation worked is translation ending one
-            # residue short of this position.
             if len(mut_protein) == aa_idx:
                 observed, ok = "*", True
             elif len(mut_protein) > aa_idx:
@@ -202,9 +167,6 @@ def verify_mutation(
     target_ok = all(ok for _, _, _, ok in per_mutation)
     mutated_positions = {pos for pos, _, _, _ in per_mutation}
 
-    # Look for any other differences across the stretch both proteins
-    # share. For a stop mutation the mutant protein just ends sooner,
-    # which keeps the comparison before the truncation on its own.
     compare_len = min(len(wt_protein), len(mut_protein))
     extra: list[tuple[int, str, str]] = []
     for i in range(1, compare_len + 1):
@@ -243,19 +205,7 @@ def verify_restriction_site(
     expected_present: bool,
     compare_seq: str | None = None,
 ) -> RestrictionCheck:
-    """
-    Check the diagnostic enzyme does what the design intended.
-
-    Pass compare_seq, the wild-type version of the same region, to compare
-    cut counts instead of just presence. That is the only way to check an
-    enzyme that also cuts elsewhere: it is present in both wild type and
-    mutant, so asking "does it cut" passes for free on a gained site and
-    fails wrongly on a lost one. What matters is whether the mutant has
-    one more cut than wild type, or one fewer, which is what you see as a
-    changed band pattern.
-
-    Without compare_seq this falls back to presence or absence.
-    """
+    """Check the diagnostic enzyme does what the design intended."""
     from Bio.Restriction import AllEnzymes
     seq = seq.upper()
 
@@ -344,17 +294,7 @@ def run_full_verification(
     diagnostic_expected_present: bool = True,
     mutation_label: str | None = None,
 ) -> VerificationReport:
-    """
-    Run every Part 6 check and return the report.
-
-    aa_position, original_aa and new_aa take a single value or equal
-    length lists for a combined mutation.
-
-    diagnostic_enzyme is checked in the assembled product; pass None to
-    skip that check. diagnostic_expected_present says whether the mutation
-    should gain the site or lose it. mutation_label is built from the
-    mutation if not supplied.
-    """
+    """Run every Part 6 check and return the report."""
     top_a = result_a.top
     top_d = result_d.top
 
@@ -377,12 +317,6 @@ def run_full_verification(
     frag_ab_seq = mutated_seq[top_a.primer_start:bc.overlap_end]
     frag_cd_seq = mutated_seq[bc.overlap_start:top_d.primer_end]
 
-    # Translate the whole construct, not the A-to-D fragment on its own.
-    # That fragment is just the piece being amplified and rarely contains
-    # the start codon, since primer A usually sits hundreds of bp past the
-    # ATG. Translating it alone sends orf_start negative and quietly
-    # returns nonsense. The full sequence already carries the codon
-    # change, so the mutation is just as checkable from it.
     mut_check = verify_mutation(
         original_seq=original_seq,
         assembled_seq=mutated_seq,

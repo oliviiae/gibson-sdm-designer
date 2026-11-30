@@ -1,8 +1,4 @@
-"""
-Tests for Part 4 — Primer B/C boundary and overlap design.
-
-Reuses the same 210 bp test sequence and K15E mutation from test_parts_1_3.py.
-"""
+"""Tests for Part 4 — Primer B/C boundary and overlap design."""
 
 from Bio.Seq import Seq
 
@@ -32,10 +28,7 @@ TEST_SEQ = "ATCGATCGAT" + "".join(_ORF_CODONS) + "GCTAGCTAGCTAGCTAG"
 # ---------------------------------------------------------------------------
 
 def _annotate_seq(seq: str, marks: dict[int, str], window: int = 5) -> str:
-    """
-    Return a view of seq with tick marks at specified positions.
-    marks = {abs_pos: label}
-    """
+    """Return a view of seq with tick marks at specified positions. marks = {abs_pos: label}"""
     lines = [seq]
     ruler = [" "] * len(seq)
     for pos, label in marks.items():
@@ -66,10 +59,7 @@ def test_find_bc_overlap_basic():
 
 
 def test_find_bc_overlap_tm_rc_symmetry():
-    """
-    With the Wallace sum rule, Tm(seq) == Tm(RC(seq)) for any sequence.
-    Verify this property explicitly.
-    """
+    """With the Wallace sum rule, Tm(seq) == Tm(RC(seq)) for any sequence. Verify this property explicitly."""
     print("\n[Part 4] Tm symmetry: simple_tm(seq) == simple_tm(RC(seq))")
     for seq in ["ATCGATCG", "GCGCGCGC", "ATATATAT", "ATGCGTAC"]:
         rc = str(Seq(seq).reverse_complement())
@@ -150,13 +140,6 @@ def test_design_bc_primers_k15e():
     assert result.c_end > result.overlap_end, "C must extend past overlap"
     assert len(result.overlap_seq) >= 16, "Overlap must be ≥ 16 bp"
 
-    # Primer B always starts at b_start and ends where the overlap ends. The
-    # overlap itself is guaranteed Tm 48-54 and G/C at both ends (checked
-    # below), but the overlap's start can land a few bases after b_start
-    # when needed to satisfy those constraints together — in that case
-    # primer B is slightly longer than the overlap alone and its own Tm can
-    # run a bit above the target window. What must always hold is that
-    # primer B's sequence actually matches [b_start:overlap_end].
     assert result.b_end == result.overlap_end, \
         "Primer B must end exactly where the overlap ends"
     assert result.tm_b >= 48, f"Tm_B {result.tm_b} unexpectedly low"
@@ -168,10 +151,6 @@ def test_design_bc_primers_k15e():
     assert result.overlap_seq[0] in "GC", "Overlap must start with G/C"
     assert result.overlap_seq[-1] in "GC", "Overlap must end with G/C"
 
-    # Primer C spans overlap_start → c_end, so it is LONGER than the overlap alone.
-    # With the Wallace formula, its Tm will exceed 54°C for any primer longer than
-    # ~18 bp with average GC content.  We only assert it is positive and larger than
-    # the overlap Tm (both expected structural properties).
     assert result.tm_c_full >= result.tm_overlap_fwd, \
         "Full primer C Tm must be ≥ overlap Tm (C is a superset of the overlap)"
     assert result.tm_c_full > 0
@@ -181,19 +160,11 @@ def test_design_bc_primers_k15e():
         f"Overlap Tm {result.tm_overlap_fwd} outside target"
     assert result.tm_overlap_fwd == result.tm_overlap_rc
 
-    # Primer B sequence should be RC of its template-strand span (B is the
-    # reverse primer, pairing with A for fragment "ab"); primer C should be
-    # the template-strand span itself, unmodified (C is the forward primer,
-    # pairing with D for fragment "cd").
     expected_b = str(Seq(result.primer_b_fwd).reverse_complement())
     assert result.primer_b == expected_b, "Primer B is not RC of its template region"
     assert result.primer_c == mutated_seq[result.c_start:result.c_end], \
         "Primer C should be the unmodified sense-strand span"
 
-    # Primer B must carry the mutation (checked on the template-strand
-    # span, which is positionally indexed the same way as mutated_seq —
-    # primer_b itself is reverse-complemented and so is NOT positionally
-    # aligned with mutated_seq).
     assert mutated_seq[changed_pos[0]] == result.primer_b_fwd[changed_pos[0] - result.b_start], \
         "Primer B must carry the mutated base"
 
@@ -201,10 +172,7 @@ def test_design_bc_primers_k15e():
 
 
 def test_design_bc_primers_overlap_covers_mutation():
-    """
-    When the mutation is far downstream (near the 3' end of the sequence),
-    the overlap should still encompass it.
-    """
+    """When the mutation is far downstream (near the 3' end of the sequence), the overlap should still..."""
     print("\n[Part 4] Overlap always covers mutation — aa47 K→E")
     mutated_seq, changed_pos, orig, new = find_codon_and_mutate(
         TEST_SEQ, _ORF_START, aa_position=47, new_aa="E"
@@ -219,13 +187,7 @@ def test_design_bc_primers_overlap_covers_mutation():
 
 
 def test_overlap_covers_mutation_every_position():
-    """
-    Regression: the overlap is the region primers B and C SHARE, so it must
-    both end past the mutation and start at or before it. Requiring only
-    the end let the overlap slide past the mutation entirely, leaving it
-    out of primer C — whose reported priming Tm then became the whole
-    primer (100°C+), far outside the 48-54°C range.
-    """
+    """Regression: the overlap is the region primers B and C SHARE, so it must both end past the..."""
     print("\n[Part 4] Overlap covers mutation at EVERY position")
     n_aa = len(_ORF_CODONS) - 1
     checked = 0

@@ -1,37 +1,5 @@
 #!/usr/bin/env python3
-"""
-sdm_design.py — Gibson site-directed mutagenesis primer designer.
-
-Usage
------
-  python sdm_design.py construct.fasta --orf-start 0 --mutation K255E
-  python sdm_design.py construct.fasta --orf-start 0 K 255 E
-  python sdm_design.py construct.fasta --orf-start 0 --mutation K255E --json
-
-Options
--------
-  FASTA_FILE            Path to a FASTA file containing the construct sequence.
-                        Multi-record files use the first record.
-  --orf-start INT       0-based position of the first base of the ORF (the A
-                        in the ATG start codon).  Required.
-  --mutation STR        Mutation in <original><position><new> format, e.g. K255E.
-                        For a combined double mutation sharing one primer set,
-                        join two with "+": K255E+R300A. Only close-together
-                        positions can realistically share one B/C overlap.
-                        Alternatively supply --orig-aa, --position, --new-aa
-                        (single mutation only).
-  --orig-aa AA          Single-letter original amino acid (e.g. K).
-  --position INT        1-based amino acid position.
-  --new-aa AA           Single-letter desired amino acid (e.g. E).
-  --window INT INT      Near and far bounds (bp) of the flanking primer search
-                        window, applied on EACH side independently. Default
-                        350 500 (~700-1000bp total between primer A and D).
-  --tm-min FLOAT        Lower Tm bound (°C).  Default: 48.
-  --tm-max FLOAT        Upper Tm bound (°C).  Default: 54.
-  --json                Print the result as a JSON object instead of the
-                        formatted report.
-  --all-candidates      Show all A/D primer candidates, not just the top pick.
-"""
+"""sdm_design.py — Gibson site-directed mutagenesis primer designer."""
 
 import argparse
 import json
@@ -137,11 +105,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _resolve_mutations(args: argparse.Namespace) -> list[tuple[str, int, str]]:
-    """
-    Return a list of (original_aa, position, new_aa) tuples — one entry for
-    a single mutation, multiple for a combined "+"-joined multi-mutation
-    (e.g. --mutation K255E+R300A) — or exit with an error.
-    """
+    """Return a list of (original_aa, position, new_aa) tuples — one entry for a single mutation..."""
     if args.mutation:
         try:
             return parse_mutation_labels(args.mutation)
@@ -244,17 +208,7 @@ def _print_seq_with_cuts(
     seq: str, frag_start: int, cuts: list, unit: str = "this fragment",
     mutation_ranges: list[tuple[int, int, str]] | None = None,
 ):
-    """
-    Print seq with a caret marking each restriction enzyme's cut position.
-    cuts: list of (cut_pos_1based_in_full_construct, enzyme_name_or_None).
-    frag_start: 0-based absolute position where seq begins in the full
-    construct (0 when seq itself IS the full construct).
-
-    mutation_ranges: optional list of (start_abs, end_abs, label) — 0-based
-    absolute [start, end) spans (e.g. a mutated codon) marked with '~' on a
-    second marker line, so a mutation's location can be shown alongside the
-    restriction cut sites it affects.
-    """
+    """Print seq with a caret marking each restriction enzyme's cut position. cuts: list of..."""
     print(f"      {seq}")
     markers = [" "] * len(seq)
     labels = []
@@ -287,13 +241,7 @@ def _print_seq_with_cuts(
 
 
 def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
-    """
-    Every restriction cut site actually relevant to this design: primer A's
-    site, primer D's site, and the diagnostic enzyme's site(s) — the one
-    used to verify the clone by digest, easy to overlook since it isn't "A"
-    or "D". Only meaningful when the diagnostic site was GAINED (present in
-    the mutated sequence); a LOST site has nothing to mark since it's absent.
-    """
+    """Every restriction cut site actually relevant to this design: primer A's site, primer D's site..."""
     cuts: list[tuple[int | None, str | None]] = []
     if result.primer_A:
         cuts.append((result.primer_A.cut_pos, f"{result.primer_A.enzyme} (primer A)"))
@@ -315,12 +263,7 @@ def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
 
 
 def _bracket_spans_styled(seq: str, spans: list[tuple[int, int, str, str]]) -> str:
-    """
-    Like _bracket_spans, but each span carries its own (open, close) bracket
-    pair — e.g. "[","]" for the primary mutation vs "{","}" for a silent
-    diagnostic mutation, so the two are visually distinguishable in plain
-    text. spans may be unsorted/adjacent.
-    """
+    """Like _bracket_spans, but each span carries its own (open, close) bracket pair — e.g. "[","]" for..."""
     out = seq
     for start, end, ochar, cchar in sorted(spans, key=lambda s: -s[0]):
         out = out[:start] + ochar + out[start:end] + cchar + out[end:]
@@ -335,18 +278,7 @@ def _mark_primer_mutations(
     changed_positions: list[int],
     silent_range: tuple[int, int, str, str] | None = None,
 ) -> str:
-    """
-    Bracket the mutated nucleotide(s) within a primer B/C oligo — [x] for
-    the target mutation, {x} for a silent diagnostic mutation — mirroring
-    the mutated-region view, so it's easy to confirm the primer actually
-    carries the intended edit(s). oligo_seq is the primer as displayed/
-    ordered: the literal template-strand span for primer C (is_rc=False),
-    or its reverse complement for primer B (is_rc=True). Mapping an
-    absolute template position to an index in oligo_seq: for C (literal),
-    index = abs_pos - template_start; for B (reverse complemented), the
-    string is reversed and complemented, so the base at abs_pos ends up at
-    index (template_end - 1 - abs_pos).
-    """
+    """Bracket the mutated nucleotide(s) within a primer B/C oligo — [x] for the target mutation, {x}..."""
     spans = []
     for pos in changed_positions:
         if template_start <= pos < template_end:
@@ -364,13 +296,7 @@ def _mark_primer_mutations(
 
 
 def _print_mutated_region(result, aa_flank: int = 15):
-    """
-    Print the mutated ORF's DNA and translated protein for a window around
-    the mutation(s), with the changed codon(s)/residue(s) in [brackets]. If
-    a silent diagnostic mutation was added, its codon/residue is included in
-    the window (widening it if needed) and shown in {braces}, since it's a
-    real edit to the ordered primers even though it's not the target change.
-    """
+    """Print the mutated ORF's DNA and translated protein for a window around the mutation(s), with the..."""
     if not result.mutated_sequence or not result.mutation_positions:
         return
 
@@ -449,10 +375,6 @@ def _print_formatted(result, show_all_candidates: bool):
     print(f"  ORF start       nt {result.orf_start_detected}  (0-based)")
     print(f"  Mutation site   nt {result.mutation_nt_position}  (0-based, first changed base)")
 
-    # Mutated region: DNA + translation, with the changed codon(s)/residue(s)
-    # bracketed. Shown as a local window (not the whole ORF) since a real
-    # gene can be thousands of bp — the useful check is what's right around
-    # the edit, not scrolling through the entire coding sequence.
     _print_mutated_region(result)
 
     # Diagnostic
@@ -482,10 +404,6 @@ def _print_formatted(result, show_all_candidates: bool):
                       f"exactly 1 (linearized) — same reported size, but these run "
                       f"differently on a real gel.")
 
-    # Cutting pattern diff: every NEB enzyme gained/lost anywhere in the
-    # construct, wild type vs mutant — not just the one enzyme picked above
-    # as the diagnostic, so you can see the full restriction-map impact of
-    # the edit (e.g. to sanity-check nothing unexpected also changed).
     diff = result.cut_site_diff or {}
     gained = diff.get("gained", {})
     lost = diff.get("lost", {})
@@ -499,9 +417,6 @@ def _print_formatted(result, show_all_candidates: bool):
             positions = ", ".join(str(p) for p in lost[enz])
             print(f"    − {enz:<10} lost at nt {positions} (wild type only)")
 
-        # Mutation/silent-mutation codon ranges, shown on both views (same
-        # coordinates, since substitutions don't shift length) so it's
-        # clear WHERE relative to the cut-site diff the actual edit(s) are.
         orf_start = result.orf_start_detected
         mutation_ranges = []
         for pos in result.mutation_positions or []:
@@ -512,10 +427,6 @@ def _print_formatted(result, show_all_candidates: bool):
             codon_start = orf_start + (diag.silent_aa_index - 1) * 3
             mutation_ranges.append((codon_start, codon_start + 3, "silent diagnostic mutation"))
 
-        # Direct stacked comparison: wild type directly above mutant, each
-        # with its diff sites (^) and the mutation site(s) (~) marked, at
-        # matching coordinates, so the two lines can be read one against
-        # the other.
         if result.original_sequence and result.mutated_sequence:
             wt_cuts = [(p, e) for e, ps in lost.items() for p in ps]
             mut_cuts = [(p, e) for e, ps in gained.items() for p in ps]
@@ -595,11 +506,6 @@ def _print_formatted(result, show_all_candidates: bool):
     print(f"\n    Overlap  Tm={result.overlap_tm:.0f}°C  "
           f"{result.overlap_seq}  ({len(result.overlap_seq)} bp)")
 
-    # Cut sites on the whole construct (not just within each small fragment) —
-    # gives the full-sequence context of where every enzyme relevant to this
-    # design actually cuts: primer A's site, primer D's site, AND the
-    # diagnostic enzyme's site (the one you'd actually digest with to
-    # confirm the clone — easy to forget since it's not "A" or "D").
     whole_cuts = _collect_all_cut_sites(result)
     if result.mutated_sequence and whole_cuts:
         print(f"\n  {_hr()}")
@@ -607,9 +513,6 @@ def _print_formatted(result, show_all_candidates: bool):
               f"({len(result.mutated_sequence)} bp)")
         _print_seq_with_cuts(result.mutated_sequence, 0, whole_cuts, unit="full construct")
 
-    # Full restriction digest map — every enzyme's cut site anywhere in the
-    # construct, not just primer A/D/diagnostic. Shown for BOTH wild type and
-    # mutant so the two can be compared directly, not just their diff.
     if result.mutated_sequence:
         mut_map = scan_sites(result.mutated_sequence)
         mut_cuts = [
@@ -701,17 +604,7 @@ def _find_all_orfs(
     top_n: int = 5,
     min_aa: int = 20,
 ) -> list[tuple[int, int]]:
-    """
-    Return up to top_n (0-based nt start, translated aa length) ORF candidates,
-    sorted by translated length descending.
-
-    Every ATG in the sequence is a *candidate*, but most are spurious —
-    in-frame with a stop codon a few codons later, or too short to ever be a
-    usable ORF. Rather than presenting those as if they were real options,
-    each candidate is checked here first (does it actually translate, and is
-    the protein at least min_aa residues before it fails/exits) and only
-    ones that pass are returned.
-    """
+    """Return up to top_n (0-based nt start, translated aa length) ORF candidates, sorted by translated..."""
     from Bio.Seq import Seq as _Seq
     orfs = []
     pos = 0
@@ -734,14 +627,7 @@ def _find_all_orfs(
 
 
 def _resolve_orf_start(sequence: str, args: argparse.Namespace) -> int:
-    """
-    Resolve the 0-based ORF start to use for the whole run.
-
-    If --orf-start was given, use it directly. Otherwise auto-detect the
-    longest ORF and, on an interactive terminal, ask the user to confirm or
-    override before doing anything else. On a non-interactive stream (piped
-    input, script, CI), fall back silently to the auto-detected value.
-    """
+    """Resolve the 0-based ORF start to use for the whole run."""
     if args.orf_start is not None:
         return args.orf_start
 
@@ -862,9 +748,6 @@ def main(argv: list[str] | None = None):
         print(f"\nChecking {len(hits)} candidate {orig_aa_f} position(s) "
               f"for feasible primer design…", file=sys.stderr)
 
-        # Actually run the design for every candidate to filter out positions
-        # where primer design would fail (too close to sequence ends, no
-        # diagnostic site possible, etc).
         working: list[tuple] = []
         failing: list[tuple] = []
         for pos_1, codon in hits:
@@ -883,14 +766,8 @@ def main(argv: list[str] | None = None):
             elif r.translation_passed is False:
                 failing.append((pos_1, codon, r.translation_detail))
             elif r.restriction_passed is False:
-                # Diagnostic site exists but verification on the assembled
-                # product actually failed — this would show Overall ✗ FAIL
-                # if run individually, so it must not be listed as working.
                 failing.append((pos_1, codon, r.restriction_detail))
             elif r.overall_passed is not True:
-                # Catch-all: anything that isn't a confirmed, verified PASS
-                # (e.g. verification was skipped or another check failed)
-                # is not offered as a working option.
                 failing.append((pos_1, codon,
                                  "verification did not confirm an overall PASS"))
             else:

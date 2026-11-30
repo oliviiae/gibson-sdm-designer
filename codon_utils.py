@@ -1,9 +1,4 @@
-"""
-Part 1: swapping a codon.
-
-Amino acid positions are 1-based, the way they are numbered on a protein.
-orf_start is a 0-based index into the DNA.
-"""
+"""Part 1: swapping a codon."""
 
 from Bio.Data import CodonTable
 from Bio.Seq import Seq
@@ -30,15 +25,7 @@ def _changed_positions(original: str, mutated: str) -> list[int]:
 
 
 def ranked_codon_options(original_codon: str, new_aa: str) -> list[str]:
-    """
-    Every codon for new_aa except the one already there, fewest changes
-    first (alphabetical to break ties). find_codon_and_mutate takes the
-    first one.
-
-    Public because of protocol step 1a, "change the nucleotide again": if
-    the minimal codon gives no usable diagnostic site, try the other codons
-    for the same amino acid before reaching for a silent mutation nearby.
-    """
+    """Every codon for new_aa except the one already there, fewest changes first (alphabetical to break..."""
     candidates = _codons_for_aa(new_aa)
     candidates = [c for c in candidates if c != original_codon.upper()]
     return sorted(candidates, key=lambda c: (_hamming(original_codon, c), c))
@@ -50,10 +37,7 @@ def apply_codon(
     aa_position: int,
     specific_codon: str,
 ) -> tuple[str, list[int], str, str]:
-    """
-    find_codon_and_mutate with the codon chosen by the caller rather than
-    picked automatically, for trying the other codons of an amino acid.
-    """
+    """find_codon_and_mutate with the codon chosen by the caller rather than picked automatically, for..."""
     dna_seq = dna_seq.upper()
     codon_start = orf_start + (aa_position - 1) * 3
     original_codon = dna_seq[codon_start: codon_start + 3]
@@ -71,13 +55,7 @@ def find_codon_and_mutate(
     aa_position: int,
     new_aa: str,
 ) -> tuple[str, list[int], str, str]:
-    """
-    Replace the codon at aa_position with one for new_aa, choosing the
-    codon that changes the fewest bases.
-
-    Returns (mutated_seq, changed_positions, original_codon, new_codon),
-    where changed_positions are absolute 0-based indices into dna_seq.
-    """
+    """Replace the codon at aa_position with one for new_aa, choosing the codon that changes the fewest..."""
     dna_seq = dna_seq.upper()
     codon_start = orf_start + (aa_position - 1) * 3
     original_codon = dna_seq[codon_start: codon_start + 3]

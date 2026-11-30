@@ -1,14 +1,4 @@
-"""
-Tests for Parts 1–3.
-
-Test sequence (210 bp):
-  - ORF starts at position 10 (0-based)
-  - Encodes 60 amino acids (180 bp) + stop codon = 183 bp
-  - Flanked by 10 bp on each side
-
-Amino acid 15 in the ORF is Lys (K, codon AAA).
-We test K15E mutation.
-"""
+"""Tests for Parts 1–3."""
 
 from codon_utils import find_codon_and_mutate
 from tm_utils import simple_tm, walk_to_tm
@@ -17,9 +7,6 @@ from restriction_utils import scan_sites, gained_lost_sites, find_silent_restric
 # ---------------------------------------------------------------------------
 # Build a predictable test sequence
 # ---------------------------------------------------------------------------
-# 10 bp flank | 183 bp ORF (60 aa + stop) | 17 bp flank = 210 bp
-# Codon 15 (1-based) is at orf_start + 14*3 = 10 + 42 = bp 52 (0-based)
-# We hard-code it as AAA (K).
 
 _ORF_START = 10
 _ORF_CODONS = [
@@ -214,12 +201,7 @@ def test_part3_silent_sites():
 # ---------------------------------------------------------------------------
 
 def test_interrupted_palindrome_enzymes_available():
-    """
-    Enzymes whose recognition site contains an N spacer (BstXI
-    CCANNNNNNTGG, SfiI, DraIII, BglI, ...) are standard in the lab. A size
-    filter on the RAW site string dropped all of them, so the designer
-    could never offer them and spent extra silent mutations instead.
-    """
+    """Enzymes whose recognition site contains an N spacer (BstXI CCANNNNNNTGG, SfiI, DraIII, BglI..."""
     from restriction_utils import _BATCH
     names = {str(e) for e in _BATCH}
     for enz in ("BstXI", "SfiI", "DraIII", "BglI", "AlwNI", "XmnI"):
@@ -228,10 +210,7 @@ def test_interrupted_palindrome_enzymes_available():
 
 
 def test_mutation_codon_preferred_over_silent():
-    """
-    Least nucleotide change wins: if the mutation codon alone yields a
-    usable diagnostic, the design must not add a silent mutation.
-    """
+    """Least nucleotide change wins: if the mutation codon alone yields a usable diagnostic, the design..."""
     from pipeline import design_mutation_primers
     from restriction_utils import count_sites
     seq = TEST_SEQ

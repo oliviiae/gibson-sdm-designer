@@ -1,9 +1,4 @@
-"""
-Part 3: restriction sites, and the search for silent mutations that
-create or destroy one.
-
-Cut positions are 1-based throughout, following Biopython.
-"""
+"""Part 3: restriction sites, and the search for silent mutations that create or destroy one."""
 
 import re
 
@@ -11,24 +6,13 @@ from Bio.Restriction import RestrictionBatch, Analysis, CommOnly
 from Bio.Seq import Seq
 
 
-# Only enzymes you can actually order from NEB, with 6-8 bp sites.
-# Biopython's supplier_list() comes straight from REBASE, so this is real
-# catalog data rather than a list we have to maintain by hand.
 def _specified_bases(site: str) -> int:
-    """
-    How many bases of a site are actually fixed. BstXI's CCANNNNNNTGG is
-    12 characters long but specifies only 6, and 6 is what decides how
-    often it cuts.
-    """
+    """How many bases of a site are actually fixed. BstXI's CCANNNNNNTGG is 12 characters long but..."""
     return sum(1 for c in site.upper() if c != "N")
 
 
 def _make_batch() -> RestrictionBatch:
     rb = RestrictionBatch(CommOnly)
-    # Count specified bases, not the raw length of the site string.
-    # Measuring raw length throws out BstXI, SfiI, DraIII, BglI, AlwNI,
-    # XmnI and 15 others whose sites carry an N spacer, all of them common
-    # on the bench and often the cheapest diagnostic available.
     return RestrictionBatch(
         [e for e in rb
          if (6 <= len(e.site) <= 8 or 6 <= _specified_bases(e.site) <= 8)
@@ -40,12 +24,7 @@ _BATCH = _make_batch()
 
 
 def _compute_max_flank(batch) -> int:
-    """
-    Furthest any enzyme in the batch cuts from the start of its own site.
-    MmeI and NmeAIII cut tens of bases away, so a local scan has to pad by
-    at least this much on each side or it will miss their sites near the
-    edges of the window.
-    """
+    """Furthest any enzyme in the batch cuts from the start of its own site. MmeI and NmeAIII cut tens..."""
     max_flank = 0
     for e in batch:
         offset = max(abs(e.fst5), abs(e.fst3))
@@ -57,10 +36,7 @@ _MAX_ENZYME_FLANK = _compute_max_flank(_BATCH)
 
 
 def scan_sites(seq: str) -> dict[str, list[int]]:
-    """
-    Cut positions for every enzyme in the batch, 1-based. Enzymes that
-    don't cut are left out.
-    """
+    """Cut positions for every enzyme in the batch, 1-based. Enzymes that don't cut are left out."""
     analysis = Analysis(_BATCH, Seq(seq), linear=True)
     raw = analysis.full()
     return {str(enz): positions for enz, positions in raw.items() if positions}
@@ -70,12 +46,7 @@ _ENZYME_BY_NAME = {str(e): e for e in _BATCH}
 
 
 def count_sites(seq: str, enzyme_name: str) -> list[int]:
-    """
-    Cut positions for one named enzyme, 1-based. Use this instead of
-    scan_sites when you only care about a single enzyme: scan_sites runs
-    the whole batch every call, which is slow when you are checking one
-    candidate after another.
-    """
+    """Cut positions for one named enzyme, 1-based. Use this instead of scan_sites when you only care..."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
         return []
@@ -87,20 +58,7 @@ def count_sites(seq: str, enzyme_name: str) -> list[int]:
 def predict_gel_bands(
     seq: str, enzyme_name: str, circular: bool = True,
 ) -> list[int]:
-    """
-    Fragment sizes you would see on a gel after cutting seq with one
-    enzyme. Plasmids are circular, so that is the default: a site spanning
-    the origin of the FASTA still counts, and the fragment wrapping around
-    it comes out the right size.
-
-    No cuts gives one band of the full length. One cut on a circle also
-    gives one band of the full length, since it only linearises the
-    plasmid. Two or more cuts give one band per gap between cuts. A
-    genuinely linear construct gives N+1 fragments from N cuts.
-
-    Bands come back largest first, the way they run. Empty list if the
-    enzyme name is unknown.
-    """
+    """Fragment sizes you would see on a gel after cutting seq with one enzyme. Plasmids are circular..."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
         return []
@@ -127,10 +85,7 @@ def gained_lost_sites(
     seq_before: str,
     seq_after: str,
 ) -> dict[str, dict[str, list[int]]]:
-    """
-    Compare restriction maps of two sequences.
-    Returns {'gained': {name: [pos, ...]}, 'lost': {name: [pos, ...]}}
-    """
+    """Compare restriction maps of two sequences. Returns {'gained': {name: [pos, ...]}, 'lost': {name..."""
     before = scan_sites(seq_before)
     after = scan_sites(seq_after)
 
@@ -181,24 +136,10 @@ def find_silent_restriction_sites(
     window_start: int,
     window_end: int,
 ) -> list[dict]:
-    """
-    Find single-codon silent mutations inside [window_start, window_end)
-    that create or destroy a restriction site. Window positions are
-    absolute 0-based indices into seq.
-
-    Each hit gives: position (start of the codon), aa_index (1-based),
-    original_codon, new_codon, changes, effect ('gained' or 'lost'),
-    enzyme, and site_positions.
-
-    Sorted fewest changes first, then by enzyme name.
-    """
+    """Find single-codon silent mutations inside [window_start, window_end) that create or destroy a..."""
     seq = seq.upper()
     results = []
 
-    # Swapping a codon can only affect a site overlapping those 3 bases,
-    # so scan a small window around it rather than re-analysing the whole
-    # sequence for every candidate. The padding has to reach as far as the
-    # furthest-cutting enzyme in the batch, or we miss its sites.
     PAD = _MAX_ENZYME_FLANK
 
     # Codons overlapping the window, as 0-based amino acid indices.
@@ -269,15 +210,7 @@ _METHYL_MOTIF_LEN = {"Dam (GATC)": 4, "Dcm (CCWGG)": 5}
 
 
 def methylation_overlaps(seq: str, enzyme_name: str, near_start: int, near_end: int) -> list[str]:
-    """
-    Which E. coli methylation motifs, Dam GATC or Dcm CCWGG, overlap this
-    enzyme's sites between near_start and near_end.
-
-    This says only that the motifs overlap. Whether that actually blocks
-    cutting depends on the enzyme, which NEB's methylation sensitivity
-    table will tell you. An empty list means methylation cannot interfere
-    here at all.
-    """
+    """Which E. coli methylation motifs, Dam GATC or Dcm CCWGG, overlap this enzyme's sites between..."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
         return []
@@ -299,11 +232,6 @@ def methylation_overlaps(seq: str, enzyme_name: str, near_start: int, near_end: 
     return hits
 
 
-# A diagnostic enzyme does not have to cut nowhere else. One that already
-# cuts is fine as long as the bands visibly change, say a 2482 bp band
-# splitting into 1861 and 621 beside unchanged 4941 and 482 bands.
-# Demanding a unique site instead costs extra silent mutations and longer
-# primers. These thresholds decide when a change is actually readable.
 _MIN_VISIBLE_BAND = 150     # bp; smaller fragments run off / are too faint
 _MIN_BAND_SEPARATION = 0.10  # two bands within 10% co-migrate as one
 _MAX_READABLE_BANDS = 12     # beyond this a digest is a smear
@@ -322,17 +250,7 @@ def gel_pattern_change(
     enzyme_name: str,
     circular: bool = True,
 ) -> dict:
-    """
-    Digest wild type and mutant with one enzyme and say whether you could
-    actually tell them apart on a gel.
-
-    Gives back wt_bands and mut_bands, the lost_bands and gained_bands
-    between them, readable, and a reason when it isn't.
-
-    To count as readable, every band that appears or disappears has to be
-    big enough to see, has to run clear of the other bands in its own
-    lane, and the digest must not have so many fragments that it smears.
-    """
+    """Digest wild type and mutant with one enzyme and say whether you could actually tell them apart..."""
     from collections import Counter
 
     wt = predict_gel_bands(wt_seq, enzyme_name, circular)

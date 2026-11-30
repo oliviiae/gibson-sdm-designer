@@ -1,14 +1,4 @@
-"""
-Tests for Part 5 — Flanking primers A and D.
-
-A ~2000 bp test sequence is built deterministically:
-  - Left flank  : 895 bp pseudo-random sequence (seed 42)
-  - Core region : the same 210 bp sequence used in Parts 1-4
-  - Right flank : 895 bp pseudo-random sequence (seed 99)
-
-The mutation region (K15E in the ORF) sits in the middle of the construct,
-leaving ≥895 bp on each side for the 700-1000 bp primer-A/D search windows.
-"""
+"""Tests for Part 5 — Flanking primers A and D."""
 
 import random
 from Bio.Seq import Seq
@@ -64,9 +54,7 @@ assert LONG_SEQ[_ORF_START: _ORF_START + 3] == "ATG", "ORF start codon check"
 # ---------------------------------------------------------------------------
 
 def _setup_bc() -> tuple[str, list[int], int, int]:
-    """
-    Returns (mutated_long_seq, changed_positions, b_start, c_end).
-    """
+    """Returns (mutated_long_seq, changed_positions, b_start, c_end)."""
     mutated_seq, changed_pos, _, _ = find_codon_and_mutate(
         LONG_SEQ, _ORF_START, aa_position=15, new_aa="E"
     )
@@ -102,10 +90,6 @@ def test_unique_sites_in_window():
     for name, pos in list(d_sites.items())[:5]:
         print(f"    {name}: cut at 0-based {pos[0]}")
 
-    # Every returned site must be unique in the full sequence. Cross-check
-    # against primer_ad's own enzyme batch (not restriction_utils.scan_sites,
-    # which is now filtered to NEB-only enzymes for diagnostic-site
-    # selection and is a narrower set than primer_ad's A/D candidate pool).
     from Bio.Restriction import Analysis
     from Bio.Seq import Seq as _Seq
     from primer_ad import _BATCH as _ad_batch

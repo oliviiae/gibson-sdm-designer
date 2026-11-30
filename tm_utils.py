@@ -1,10 +1,4 @@
-"""
-Part 2: Tm and primer boundaries.
-
-Tm uses the sum rule, G/C = 4C and A/T = 2C. walk_to_tm grows a primer
-outwards from an anchor base until the Tm lands in range, optionally
-stopping on a G or C.
-"""
+"""Part 2: Tm and primer boundaries."""
 
 
 def simple_tm(seq: str) -> float:
@@ -21,15 +15,7 @@ def walk_to_tm(
     must_end_gc: bool = True,
     max_len: int = 60,
 ) -> tuple[str, int, int, float]:
-    """
-    Grow a primer out from anchor_pos until its Tm is in range, and if
-    must_end_gc, until it also ends on a G or C.
-
-    anchor_pos is always included. direction is +1 to extend towards the
-    3' end, -1 towards the 5' end. max_len caps the length.
-
-    Returns (primer, start, end, tm), with start/end as slice indices.
-    """
+    """Grow a primer out from anchor_pos until its Tm is in range, and if must_end_gc, until it also..."""
     seq = seq.upper()
     tm_lo, tm_hi = tm_range
 
@@ -43,9 +29,6 @@ def walk_to_tm(
         """The terminal base in the extension direction."""
         return seq[right - 1] if direction == 1 else seq[left]
 
-    # Sometimes no length gives both an in-range Tm and a G/C end. Keep the
-    # best of each so we can settle for one, rather than running out to
-    # max_len and returning something like a 43-mer at 170C.
     best_in_window: tuple[int, int] | None = None   # shortest with Tm in range
     best_gc: tuple[float, int, int] | None = None   # G/C end, Tm nearest range
     ideal = False
@@ -77,9 +60,6 @@ def walk_to_tm(
             left -= 1
 
     if not ideal:
-        # An in-range Tm matters more than the G/C end: a primer below the
-        # window may not anneal at all. Only settle for the G/C end when
-        # nothing lands in the window.
         if best_in_window is not None:
             left, right = best_in_window
         elif best_gc is not None:

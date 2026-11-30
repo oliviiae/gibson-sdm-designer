@@ -1,11 +1,4 @@
-"""
-Web front end for the primer designer.
-
-Run it with: streamlit run app.py
-
-Nothing is designed here. This file only collects input and draws
-results; the work happens in pipeline.py and the modules it calls.
-"""
+"""Web front end for the primer designer."""
 
 import io
 import tempfile
@@ -133,11 +126,7 @@ def _read_fasta_text(text: str) -> str | None:
 
 
 def _read_xdna_upload(upload) -> str | None:
-    """
-    Pull the sequence out of an uploaded .xdna file. The format has no
-    published spec, so read_xdna_sequence guesses by finding the longest
-    DNA-like run of bytes. The result is shown so you can check it.
-    """
+    """Pull the sequence out of an uploaded .xdna file. The format has no published spec, so..."""
     with tempfile.NamedTemporaryFile(suffix=".xdna", delete=False) as tmp:
         tmp.write(upload.getvalue())
         tmp_path = tmp.name
@@ -304,22 +293,7 @@ def _mark_primer_mutations(
     changed_positions: list[int],
     silent_range: tuple[int, int, str, str] | None = None,
 ) -> str:
-    """
-    Highlight the mutated bases inside a B or C oligo, using the same
-    yellow and light blue as the mutated-region view, so you can see at a
-    glance that the primer really carries the edit.
-
-    oligo_seq is the primer as ordered: the template span for C, its
-    reverse complement for B (is_rc). changed_positions are absolute
-    positions of the target mutation. silent_range, if given, is
-    (codon_start, codon_end, original_codon, new_codon) for a silent
-    diagnostic mutation, and only the bases that actually differ get
-    highlighted.
-
-    To map an absolute position into the oligo: for C it is just
-    abs_pos - template_start, while B is reversed, putting that base at
-    template_end - 1 - abs_pos.
-    """
+    """Highlight the mutated bases inside a B or C oligo, using the same yellow and light blue as the..."""
     n = len(oligo_seq)
     styles: list[str | None] = [None] * n
 
@@ -369,11 +343,7 @@ def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
 def _bracket_spans_colored(
     seq: str, spans: list[tuple[int, int, str, str, str]],
 ) -> str:
-    """
-    _bracket_spans with per-span brackets and colour, so the target
-    mutation can be red square brackets and a silent one blue braces.
-    Spans need not be sorted, and may touch.
-    """
+    """_bracket_spans with per-span brackets and colour, so the target mutation can be red square..."""
     out = seq
     for start, end, ochar, cchar, color in sorted(spans, key=lambda s: -s[0]):
         out = (
@@ -386,12 +356,7 @@ def _bracket_spans_colored(
 
 
 def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
-    """
-    The cut sites that matter to this design: primer A's, primer D's, and
-    the diagnostic enzyme's, which is easy to overlook since it isn't
-    labelled A or D. Only useful for a gained site; a lost one isn't there
-    to mark.
-    """
+    """The cut sites that matter to this design: primer A's, primer D's, and the diagnostic enzyme's..."""
     cuts: list[tuple[int | None, str | None]] = []
     if result.primer_A:
         cuts.append((result.primer_A.cut_pos, f"{result.primer_A.enzyme} (primer A)"))
@@ -409,19 +374,7 @@ def _render_seq_with_cuts(
     unit: str = "this fragment", bg: str = "#fde8e8", fg: str = "#a33232",
     mutation_ranges: list[tuple[int, int, str, str, str]] | None = None,
 ):
-    """
-    Draw seq in monospace with every cut site highlighted where it falls.
-    cuts holds (position, enzyme) pairs, positions 1-based in the full
-    construct. frag_start says where seq begins in that construct, 0 if
-    seq is the whole thing. bg and fg let the caller colour gained and
-    lost sites differently.
-
-    mutation_ranges adds spans of its own, as (start, end, bg, fg, label),
-    so a mutated codon can be shown alongside the sites it affects.
-
-    Styles are collected per character first, so highlights that overlap
-    or touch can't mangle each other's HTML.
-    """
+    """Draw seq in monospace with every cut site highlighted where it falls. cuts holds (position..."""
     n = len(seq)
     style: list[tuple[str, str] | None] = [None] * n
     labels: list[tuple[int, str]] = []
@@ -491,13 +444,7 @@ def _mark_dna_mutations(
     silent_original_codon: str | None = None,
     silent_new_codon: str | None = None,
 ) -> str:
-    """
-    Colour the window: the changed codon in bold red for context, and the
-    bases that actually differ from wild type highlighted within it, since
-    a point mutation usually changes one of the three. A silent diagnostic
-    mutation gets the same treatment in blue, so it reads as related but
-    separate from the target change.
-    """
+    """Colour the window: the changed codon in bold red for context, and the bases that actually differ..."""
     n = len(dna_window)
     styles = [None] * n  # None / "codon" / "nt" / "silent_codon" / "silent_nt"
     for i, pos in enumerate(positions):
@@ -548,13 +495,7 @@ def _mark_dna_mutations(
 
 
 def _render_mutated_region(result, aa_flank: int = 15):
-    """
-    DNA and protein for a window around the mutation, with the changed
-    codons and residues highlighted. A silent diagnostic mutation is
-    brought into the window too, widening it if needed, and marked in
-    blue: it is a real edit to the primers you order, even though it is
-    not the change you asked for.
-    """
+    """DNA and protein for a window around the mutation, with the changed codons and residues..."""
     if not result.mutated_sequence or not result.mutation_positions:
         return
 
@@ -629,11 +570,7 @@ def _render_mutated_region(result, aa_flank: int = 15):
 
 
 def _render_cut_site_diff(result):
-    """
-    Every enzyme gained or lost anywhere in the construct, not just the
-    one chosen as the diagnostic, so the full effect on the restriction
-    map is visible at a glance.
-    """
+    """Every enzyme gained or lost anywhere in the construct, not just the one chosen as the..."""
     diff = getattr(result, "cut_site_diff", None) or {}
     gained = diff.get("gained", {})
     lost = diff.get("lost", {})
@@ -660,9 +597,6 @@ def _render_cut_site_diff(result):
         use_container_width=True,
     )
 
-    # Mark the mutated codons in both the wild-type and mutant views.
-    # Substitutions don't change the length, so the coordinates match and
-    # you can see where the edits sit relative to the cut-site diff.
     orf_start = result.orf_start_detected
     mutation_ranges = []
     for pos in result.mutation_positions or []:
@@ -677,9 +611,6 @@ def _render_cut_site_diff(result):
             (codon_start, codon_start + 3, "#cfe8ff", "#0b3d66", "silent diagnostic mutation")
         )
 
-    # Wild type stacked straight above mutant so the two line up. Red is
-    # a site lost, green one gained, purple the target mutation and light
-    # blue a silent diagnostic one.
     if result.original_sequence and result.mutated_sequence:
         wt_cuts = [(pos, enz) for enz, positions in lost.items() for pos in positions]
         mut_cuts = [(pos, enz) for enz, positions in gained.items() for pos in positions]
@@ -704,9 +635,6 @@ def _render_result(result, key_prefix=""):
             st.error(e)
         return
 
-    # Show the warnings. Without them a design that missed the Tm range,
-    # or fell back on an unusual overlap, looks just like a clean one.
-    # Primer warnings go first, since they change what you would order.
     if result.warnings:
         for w in sorted(result.warnings, key=lambda w: "Primer " not in w):
             st.warning(w)
@@ -767,10 +695,6 @@ def _render_result(result, key_prefix=""):
     _render_cut_site_diff(result)
 
     st.markdown('<div class="section-label">Primers (5\' → 3\')</div>', unsafe_allow_html=True)
-    # rows is plain text for the downloadable report. rows_html is the
-    # same with the mutated bases in B and C highlighted, yellow for the
-    # target and light blue for a silent diagnostic one. It needs raw HTML
-    # because st.dataframe won't render markup inside a cell.
     rows = []
     rows_html = []
 
@@ -1107,9 +1031,6 @@ else:
     from_aa = col1.text_input("From", value="K", max_chars=1).upper()
     to_aa = col2.text_input("To", value="E", max_chars=1).upper()
 
-    # A Streamlit button is only True on the rerun right after the click,
-    # so results kept behind `if st.button(...)` vanish the moment anything
-    # else on the page is touched. Keep them in session_state instead.
     if st.button("Scan sequence", type="primary") and from_aa and to_aa:
         hits = find_all_positions(sequence, int(orf_start), from_aa)
         if not hits:

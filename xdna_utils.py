@@ -1,14 +1,4 @@
-"""
-Reader for .xdna files (Serial Cloner / DNA Strider).
-
-There is no published spec for this format, so guessing at header byte
-offsets could corrupt the sequence without saying so. Instead we scan the
-raw bytes for the longest run of DNA characters: in every variant of this
-format the sequence sits in the binary as plain ASCII.
-
-Check the reported length and preview against SnapGene, Serial Cloner or
-ApE before ordering primers designed from the result.
-"""
+"""Reader for .xdna files (Serial Cloner / DNA Strider)."""
 
 from __future__ import annotations
 
@@ -33,15 +23,7 @@ class XdnaReadResult:
 
 
 def read_xdna_sequence(path: str, min_run_len: int = 30) -> XdnaReadResult:
-    """
-    Pull the sequence out of a .xdna file: the longest run of DNA
-    characters in the raw bytes.
-
-    Raises ValueError if nothing reaches min_run_len, or if two runs come
-    within 10% of each other in length. The second case usually means the
-    file holds several sequences, such as a primer table, and there is no
-    safe way to tell which one is the construct.
-    """
+    """Pull the sequence out of a .xdna file: the longest run of DNA characters in the raw bytes."""
     with open(path, "rb") as f:
         data = f.read()
 

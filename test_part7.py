@@ -1,14 +1,4 @@
-"""
-Part 7 tests — pipeline function and CLI.
-
-Covers:
-  - Happy path: K15E on the 2000 bp construct
-  - Error paths: bad ORF start, wrong original AA, already-same-AA,
-                 mutation codon out of range
-  - Warning paths: no flanking sites (tiny sequence)
-  - parse_mutation_label: valid and invalid formats
-  - CLI: formatted output, JSON output, --all-candidates, error exit codes
-"""
+"""Part 7 tests — pipeline function and CLI."""
 
 import json
 import random
@@ -198,9 +188,6 @@ def test_no_flanking_sites_warning():
     print("\n[Part 7] Warning: no flanking sites (300 bp construct)")
     # 300 bp is too short to have a 700-1000 bp flanking window
     tiny = CONSTRUCT[:300]
-    # Find a valid mutation in the first few codons of the tiny sequence
-    # ORF starts at 905, but for a tiny seq we need to fake a short ORF
-    # Use just the core sequence with a short flank
     short_flank = _flank(20, 7)
     short_construct = short_flank + _CORE  # ~230 bp total
     short_orf = 20 + _ORF_START_IN_CORE

@@ -1,10 +1,4 @@
-"""
-Test the new auto-widening behavior:
-  1. Diagnostic restriction site search widens outward when nothing found
-     in the default ±9 nt window.
-  2. Primer A/D flanking-site search widens the window outward when no
-     unique site exists in the default 700-1000 bp band.
-"""
+"""Test the new auto-widening behavior: 1. Diagnostic restriction site search widens outward when..."""
 
 import random
 from pipeline import design_mutation_primers
@@ -28,12 +22,7 @@ def _flank(n, seed):
 
 
 def test_ad_window_widening_with_larger_construct():
-    """
-    Build a 6000 bp construct (much bigger flanks). The default 700-1000 bp
-    window may or may not find a unique site by chance; either way the
-    pipeline should not crash, and if it has to widen, it should report so
-    in warnings without raising an error.
-    """
+    """Build a 6000 bp construct (much bigger flanks). The default 700-1000 bp window may or may not..."""
     print("\n[Widening] A/D window auto-expansion on a large construct")
     big = _flank(2900, 7) + _CORE + _flank(2900, 17)
     orf_start = 2900 + _ORF_START_IN_CORE
@@ -50,11 +39,7 @@ def test_ad_window_widening_with_larger_construct():
 
 
 def test_diagnostic_widening_reports_when_used():
-    """
-    Run the standard 2000 bp K15E case (known to require a silent mutation
-    at aa16, well within the default ±9 nt window) and confirm the widening
-    machinery doesn't report widening when it wasn't needed.
-    """
+    """Run the standard 2000 bp K15E case (known to require a silent mutation at aa16, well within the..."""
     print("\n[Widening] Diagnostic search — default window suffices for K15E")
     seq = _flank(895, 42) + _CORE + _flank(895, 99)
     orf_start = 895 + _ORF_START_IN_CORE
@@ -70,13 +55,7 @@ def test_diagnostic_widening_reports_when_used():
 
 
 def test_diagnostic_widening_triggers_and_finds_site():
-    """
-    Construct a sequence where the immediate ±9nt window around the mutation
-    has NO synonymous codon that creates/destroys a site, but a codon further
-    out (within the widened search) does. We verify by using a very tight
-    silent_window_flank default of 0 (forces immediate widening) and confirm
-    a site is still found via the widening loop.
-    """
+    """Construct a sequence where the immediate ±9nt window around the mutation has NO synonymous codon..."""
     print("\n[Widening] Diagnostic search forced to widen via tiny initial flank")
     seq = _flank(895, 42) + _CORE + _flank(895, 99)
     orf_start = 895 + _ORF_START_IN_CORE
