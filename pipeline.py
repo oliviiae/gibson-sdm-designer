@@ -425,7 +425,7 @@ def design_mutation_primers(
     )
 
     try:
-        # Step 0: resolve orf_start and validate inputs
+        # orf start + input checks
         for pos in positions:
             if pos < 1:
                 raise _PipelineError("target_position must be ≥ 1.")
@@ -503,8 +503,8 @@ def design_mutation_primers(
             changed_pos.extend(cp)
         changed_pos = sorted(changed_pos)
 
-        # Single-mutation-only convenience aliases used further down for the
-        # "try an alternate codon" diagnostic optimization.
+        # aliases for the single-mutation case,
+        # used when trying other codons
         orig_codon = orig_codons[0]
         new_codon = new_codons_list[0]
         codon_abs = codon_abs_list[0]
@@ -519,7 +519,7 @@ def design_mutation_primers(
         result.changed_positions = changed_pos
         result.mutation_nt_position = changed_pos[0] if changed_pos else codon_abs_list[0]
 
-        # Part 3: find diagnostic restriction site
+        # diagnostic site
         diff = gained_lost_sites(sequence, mutated_seq)
         gained = diff["gained"]
         lost   = diff["lost"]
@@ -822,18 +822,9 @@ def design_mutation_primers(
                 sequence=seq_a, tm=anneal_tm_a, length=len(seq_a),
                 start=start_a, end=end_a,
             )
-            result.warnings.append(
-                f"Primer A: using the supplied sequence (located at nt "
-                f"{start_a}-{end_a} in the construct, annealing Tm={anneal_tm_a:.0f}°C)"
-                + (f" - {tail_note_a}." if tail_note_a else ".")
-            )
+            result.warnings.append(f"primer A: using supplied sequence (nt {start_a}-{end_a}, anneal Tm {anneal_tm_a:.0f}C)")
         elif result_a.top is None:
-            result.warnings.append(
-                f"No unique restriction site found for primer A even after "
-                f"widening the search window up to {cur_window[0]}-{cur_window[1]} bp "
-                "upstream. Try a longer construct, use --window to search a "
-                "different range manually, or supply your own primer A sequence."
-            )
+            result.warnings.append(f"no unique site for primer A, searched up to {cur_window[0]}-{cur_window[1]} bp upstream")
         else:
             top_a = result_a.top
             result.primer_A = PrimerInfo(
@@ -846,12 +837,7 @@ def design_mutation_primers(
                 cut_pos=top_a.cut_pos,
             )
             if top_a.extended_tm:
-                result.warnings.append(
-                    f"Primer A's Tm ({top_a.primer_tm:.0f}°C) is above the "
-                    f"normal {tm_range[1]:.0f}°C target but was accepted because "
-                    f"its 3' end is A/T - no length at this site hit the "
-                    f"normal {tm_range[0]:.0f}-{tm_range[1]:.0f}°C range."
-                )
+                result.warnings.append(f"primer A Tm is high ({top_a.primer_tm:.0f}C), accepted because it ends in A/T")
 
         if primer_D_seq is not None:
             start_d, end_d, seq_d, tail_note_d = _locate_user_primer(working_seq, primer_D_seq, "D")
@@ -866,18 +852,9 @@ def design_mutation_primers(
                 sequence=seq_d, tm=anneal_tm_d, length=len(seq_d),
                 start=start_d, end=end_d,
             )
-            result.warnings.append(
-                f"Primer D: using the supplied sequence (located at nt "
-                f"{start_d}-{end_d} in the construct, annealing Tm={anneal_tm_d:.0f}°C)"
-                + (f" - {tail_note_d}." if tail_note_d else ".")
-            )
+            result.warnings.append(f"primer D: using supplied sequence (nt {start_d}-{end_d}, anneal Tm {anneal_tm_d:.0f}C)")
         elif result_d.top is None:
-            result.warnings.append(
-                f"No unique restriction site found for primer D even after "
-                f"widening the search window up to {cur_window[0]}-{cur_window[1]} bp "
-                "downstream. Try a longer construct, use --window to search a "
-                "different range manually, or supply your own primer D sequence."
-            )
+            result.warnings.append(f"no unique site for primer D, searched up to {cur_window[0]}-{cur_window[1]} bp downstream")
         else:
             top_d = result_d.top
             result.primer_D = PrimerInfo(
@@ -890,12 +867,7 @@ def design_mutation_primers(
                 cut_pos=top_d.cut_pos,
             )
             if top_d.extended_tm:
-                result.warnings.append(
-                    f"Primer D's Tm ({top_d.primer_tm:.0f}°C) is above the "
-                    f"normal {tm_range[1]:.0f}°C target but was accepted because "
-                    f"its 3' end is A/T - no length at this site hit the "
-                    f"normal {tm_range[0]:.0f}-{tm_range[1]:.0f}°C range."
-                )
+                result.warnings.append(f"primer D Tm is high ({top_d.primer_tm:.0f}C), accepted because it ends in A/T")
 
         if primer_A_seq is not None:
             cand_a = CandidateSite(
@@ -923,7 +895,7 @@ def design_mutation_primers(
             )
             result.ad_result_d = result_d
 
-        # Part 6: assembly and verification
+        # assemble and verify
         if result.primer_A is None or result.primer_D is None:
             result.warnings.append(
                 "skipping verification, primer A or D is missing"
