@@ -118,7 +118,7 @@ class PipelineResult:
     warnings: list[str] = field(default_factory=list)
 
     @property
-    def ok(self) -> bool:
+    def ok(self):
         """True when no fatal errors occurred and all verifications passed."""
         return (
             len(self.errors) == 0
@@ -134,7 +134,7 @@ _MUTATION_RE = re.compile(
 )
 
 
-def parse_mutation_label(label: str) -> tuple[str, int, str]:
+def parse_mutation_label(label):
     """Parse a mutation label such as 'K255E' or 'k255e'."""
     m = _MUTATION_RE.match(label.strip())
     if not m:
@@ -145,7 +145,7 @@ def parse_mutation_label(label: str) -> tuple[str, int, str]:
     return m.group(1).upper(), int(m.group(2)), m.group(3).upper()
 
 
-def parse_mutation_labels(label: str) -> list[tuple[str, int, str]]:
+def parse_mutation_labels(label):
     """Parse one or more '+'-separated mutation labels, like K255E+R300A."""
     parts = [p.strip() for p in label.split("+") if p.strip()]
     if not parts:
@@ -163,10 +163,10 @@ def parse_mutation_labels(label: str) -> list[tuple[str, int, str]]:
 # ORF auto-detection and position finding
 
 def find_all_positions(
-    sequence: str,
-    orf_start: int,
-    original_aa: str,
-) -> list[tuple[int, str]]:
+    sequence,
+    orf_start,
+    original_aa,
+):
     """Translate the ORF and return every position where original_aa occurs."""
     sequence = sequence.upper()
     original_aa = original_aa.upper()
@@ -182,10 +182,10 @@ def find_all_positions(
 
 
 def find_orf_start(
-    sequence: str,
-    original_aa: str,
-    target_position: int,
-) -> list[int]:
+    sequence,
+    original_aa,
+    target_position,
+):
     sequence = sequence.upper()
     original_aa = original_aa.upper()
     aa_idx = target_position - 1          # 0-based codon index
@@ -213,8 +213,8 @@ class _PipelineError(Exception):
 
 
 def _locate_user_primer(
-    working_seq: str, primer_seq: str, label: str, min_anneal: int = 12,
-) -> tuple[int, int, str, str | None]:
+    working_seq, primer_seq, label, min_anneal = 12,
+):
     """Locate a primer A or D sequence the user supplied."""
     primer_seq = primer_seq.upper().strip()
     if not primer_seq:
@@ -269,23 +269,23 @@ def _locate_user_primer(
 
 
 def _silent_mutation_seq(
-    seq: str,
-    codon_abs: int,
-    new_codon: str,
-) -> str:
+    seq,
+    codon_abs,
+    new_codon,
+):
     seq = seq.upper()
     return seq[:codon_abs] + new_codon.upper() + seq[codon_abs + 3:]
 
 
 def list_diagnostic_choices(
-    sequence: str,
-    orf_start: int,
-    target_position: int,
-    new_aa: str,
-    max_aa_distance: int = 2,
-    tm_range: tuple[float, float] = (48.0, 54.0),
-    min_overlap: int = 16,
-) -> list[dict]:
+    sequence,
+    orf_start,
+    target_position,
+    new_aa,
+    max_aa_distance = 2,
+    tm_range = (48.0, 54.0),
+    min_overlap = 16,
+):
     sequence = sequence.upper()
     mutated_seq, _, orig_codon, default_codon = find_codon_and_mutate(
         sequence, orf_start, target_position, new_aa
@@ -296,12 +296,12 @@ def list_diagnostic_choices(
 
     best: dict[str, dict] = {}
 
-    def _methyl(route_seq: str, effect: str, enz: str, codon_start: int) -> list[str]:
+    def _methyl(route_seq, effect, enz, codon_start):
         # A gained site exists only in the mutant; a lost one only in wild type.
         site_seq = route_seq if effect == "gained" else sequence
         return methylation_overlaps(site_seq, enz, codon_start - 30, codon_start + 33)
 
-    def _consider(candidate: dict) -> None:
+    def _consider(candidate):
         existing = best.get(candidate["enzyme"])
         key = (candidate["aa_distance"], candidate["changes"])
         if existing is None or key < (existing["aa_distance"], existing["changes"]):
@@ -381,24 +381,24 @@ def list_diagnostic_choices(
 # Main pipeline
 
 def design_mutation_primers(
-    sequence: str,
-    target_position: int | list[int],
-    original_aa: str | list[str],
-    new_aa: str | list[str],
+    sequence,
+    target_position,
+    original_aa,
+    new_aa,
     *,
-    orf_start: int | None = None,
-    tm_range: tuple[float, float] = (48.0, 54.0),
-    window_bp: tuple[int, int] = (350, 500),
-    min_overlap: int = 16,
-    target_tm: float = 51.0,
-    preferred_enzymes: list[str] | None = None,
-    silent_window_flank: int = 6,
-    max_silent_search_flank: int = 6,
-    max_ad_window_expansions: int = 3,
-    primer_A_seq: str | None = None,
-    primer_D_seq: str | None = None,
-    preferred_diagnostic_enzyme: str | None = None,
-) -> PipelineResult:
+    orf_start = None,
+    tm_range = (48.0, 54.0),
+    window_bp = (350, 500),
+    min_overlap = 16,
+    target_tm = 51.0,
+    preferred_enzymes = None,
+    silent_window_flank = 6,
+    max_silent_search_flank = 6,
+    max_ad_window_expansions = 3,
+    primer_A_seq = None,
+    primer_D_seq = None,
+    preferred_diagnostic_enzyme = None,
+):
     """The whole design, Parts 1 to 6."""
     sequence = sequence.upper().strip()
 
@@ -432,8 +432,7 @@ def design_mutation_primers(
 
         if min_overlap < 16:
             result.warnings.append(
-                f"min_overlap={min_overlap} is below the protocol's minimum "
-                f"of 16bp - raised to 16."
+                f"min_overlap={min_overlap} is under 16bp, using 16"
             )
             min_overlap = 16
 
@@ -531,7 +530,7 @@ def design_mutation_primers(
         before_sites = scan_sites(sequence)
         pref = preferred_diagnostic_enzyme
 
-        def _pick_from_codon(cand_seq: str, cand_after: dict) -> tuple | None:
+        def _pick_from_codon(cand_seq, cand_after):
             """Best diagnostic obtainable from one candidate codon, or None."""
             cand_diff = gained_lost_sites(sequence, cand_seq)
             unique_hits, readable_hits = [], []
@@ -593,9 +592,7 @@ def design_mutation_primers(
                     wt_site_count=len(before_sites.get(enz, [])),
                 )
                 result.warnings.append(
-                    f"Used alternate codon {new_codon} for {new_aas[0]} (instead of "
-                    f"the fewest-change option) to obtain a diagnostic "
-                    f"site ({diagnostic.enzyme})."
+                    f"used {new_codon} for {new_aas[0]} instead of the fewest-change codon, gives {diagnostic.enzyme}"
                 )
                 break
 
@@ -611,7 +608,7 @@ def design_mutation_primers(
             span_start = min(codon_abs_list)
             span_end   = max(c + 3 for c in codon_abs_list)
 
-            def _candidate_tier(candidate: dict) -> int | None:
+            def _candidate_tier(candidate):
                 """Grade a silent-mutation candidate against wild type."""
                 enz = candidate["enzyme"]
                 cand_seq = _silent_mutation_seq(
@@ -704,42 +701,24 @@ def design_mutation_primers(
                 )
                 if searched_flank > silent_window_flank:
                     result.warnings.append(
-                        f"Diagnostic site required widening the silent-mutation "
-                        f"search to ±{searched_flank} nt (default ±{silent_window_flank} nt) "
-                        f"to find {hit['enzyme']}."
+                        f"had to widen silent search to +/-{searched_flank} nt to find {hit['enzyme']}"
                     )
                 if not clean_hits:
                     result.warnings.append(
-                        f"No diagnostic enzyme within ±{searched_flank} nt was confirmed "
-                        f"globally unique in the construct - {hit['enzyme']} was used as "
-                        f"the best available option, but it may cut elsewhere unrelated "
-                        f"to this mutation, making a simple digest unreliable as a "
-                        f"pass/fail screen. Consider verifying by sequencing instead, or "
-                        f"widen the search further."
+                        f"{hit['enzyme']} also cuts elsewhere in the construct, so the digest may not be a clean check"
                     )
             elif candidates:
                 names = ", ".join(dict.fromkeys(c["enzyme"] for c in candidates))
                 result.warnings.append(
-                    f"Candidate diagnostic silent mutation(s) ({names}) were found, "
-                    f"but applying each moved primer B/C's boundaries so the site would no "
-                    f"longer actually be included in either primer's sequence - discarding "
-                    f"them rather than reporting an unreliable diagnostic. Restriction "
-                    f"verification will be skipped."
+                    f"silent mutations found ({names}) but they push the site outside primers B/C, skipping digest check"
                 )
             elif pref is not None:
                 result.warnings.append(
-                    f"Preferred enzyme {pref} could not be used as the diagnostic site "
-                    f"for this mutation (not reachable within ±{searched_flank} nt via "
-                    f"the mutation codon or a nearby silent mutation, inside primer B/C's "
-                    f"own span). Restriction verification will be skipped."
+                    f"couldn't use {pref} as the diagnostic enzyme for this mutation, skipping digest check"
                 )
             else:
                 result.warnings.append(
-                    f"No diagnostic restriction site found within ±{searched_flank} nt "
-                    f"of the mutation, inside primer B/C's own span (mutation itself "
-                    f"gains/loses no site, and no 1-codon silent option nearby creates "
-                    f"one that would actually be part of either primer). Restriction "
-                    "verification will be skipped."
+                    f"no diagnostic site within +/-{searched_flank} nt of the mutation, skipping digest check"
                 )
 
         result.diagnostic = diagnostic
@@ -770,41 +749,30 @@ def design_mutation_primers(
 
         if bc.tm_b_anneal <= 0:
             result.warnings.append(
-                "Primer B has no unique annealing bases beyond the shared "
-                "overlap - it may not bind fresh template reliably."
+                "primer B has no annealing bases past the overlap"
             )
         elif bc.tm_b_anneal < tm_range[0]:
             result.warnings.append(
-                f"Primer B's unique annealing Tm ({bc.tm_b_anneal:.0f}°C) is "
-                f"below the target {tm_range[0]:.0f}-{tm_range[1]:.0f}°C range."
+                f"primer B annealing Tm is low ({bc.tm_b_anneal:.0f}C)"
             )
         if bc.tm_c_anneal <= 0:
             result.warnings.append(
-                "Primer C has no unique annealing bases beyond the shared "
-                "overlap - it may not bind fresh template reliably."
+                "primer C has no annealing bases past the overlap"
             )
         elif bc.tm_c_anneal < tm_range[0]:
             result.warnings.append(
-                f"Primer C's unique annealing Tm ({bc.tm_c_anneal:.0f}°C) is "
-                f"below the target {tm_range[0]:.0f}-{tm_range[1]:.0f}°C range."
+                f"primer C annealing Tm is low ({bc.tm_c_anneal:.0f}C)"
             )
         # Above-range is just as much a miss as below: an over-long priming
         # region costs more to order and can bind unintended sites.
         for name, tm in (("B", bc.tm_b_anneal), ("C", bc.tm_c_anneal)):
             if tm > tm_range[1]:
                 result.warnings.append(
-                    f"Primer {name}'s unique annealing Tm ({tm:.0f}°C) is above "
-                    f"the target {tm_range[0]:.0f}-{tm_range[1]:.0f}°C range."
+                    f"primer {name} annealing Tm is high ({tm:.0f}C)"
                 )
         if not bc.mutation_in_overlap:
             result.warnings.append(
-                "No B/C overlap window could both start before and end after the "
-                "mutation (G/C ends plus the Tm range could not be met), so the "
-                "overlap sits downstream of it: only primer B carries the "
-                "mutation and primer C is a plain wild-type primer. The assembled "
-                "construct is still correct - fragment \"ab\" supplies the mutated "
-                "base - but primer C is longer than usual and gives no mutation-"
-                "specific priming."
+                "overlap ended up downstream of the mutation, so only primer B carries it and C is a plain wild-type primer"
             )
 
         need_auto_a = primer_A_seq is None
@@ -958,7 +926,7 @@ def design_mutation_primers(
         # Part 6: assembly and verification
         if result.primer_A is None or result.primer_D is None:
             result.warnings.append(
-                "Skipping assembly verification because primer A or D is missing."
+                "skipping verification, primer A or D is missing"
             )
         else:
             try:
@@ -1013,9 +981,9 @@ def design_mutation_primers(
     return result
 
 
-def result_to_dict(r: PipelineResult) -> dict[str, Any]:
+def result_to_dict(r):
     """Serialize a PipelineResult to a plain dict (JSON-friendly; no Bio objects)."""
-    def _primer(p: PrimerInfo | None) -> dict | None:
+    def _primer(p):
         if p is None:
             return None
         d = dict(
@@ -1032,7 +1000,7 @@ def result_to_dict(r: PipelineResult) -> dict[str, Any]:
             d["tm_anneal"] = p.tm_anneal
         return d
 
-    def _diag(d: DiagnosticInfo | None) -> dict | None:
+    def _diag(d):
         if d is None:
             return None
         out = dict(enzyme=d.enzyme, effect=d.effect, source=d.source)

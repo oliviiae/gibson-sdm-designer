@@ -7,33 +7,33 @@ from Bio.Seq import Seq
 _CODON_TABLE = CodonTable.standard_dna_table
 
 
-def _codons_for_aa(aa: str) -> list[str]:
+def _codons_for_aa(aa):
     if aa.upper() == '*':
         return list(_CODON_TABLE.stop_codons)
     return [codon for codon, residue in _CODON_TABLE.forward_table.items()
             if residue == aa.upper()]
 
 
-def _hamming(a: str, b: str) -> int:
+def _hamming(a, b):
     return sum(x != y for x, y in zip(a, b))
 
 
-def _changed_positions(original: str, mutated: str) -> list[int]:
+def _changed_positions(original, mutated):
     return [i for i, (a, b) in enumerate(zip(original, mutated)) if a != b]
 
 
-def ranked_codon_options(original_codon: str, new_aa: str) -> list[str]:
+def ranked_codon_options(original_codon, new_aa):
     candidates = _codons_for_aa(new_aa)
     candidates = [c for c in candidates if c != original_codon.upper()]
     return sorted(candidates, key=lambda c: (_hamming(original_codon, c), c))
 
 
 def apply_codon(
-    dna_seq: str,
-    orf_start: int,
-    aa_position: int,
-    specific_codon: str,
-) -> tuple[str, list[int], str, str]:
+    dna_seq,
+    orf_start,
+    aa_position,
+    specific_codon,
+):
     dna_seq = dna_seq.upper()
     codon_start = orf_start + (aa_position - 1) * 3
     original_codon = dna_seq[codon_start: codon_start + 3]
@@ -46,11 +46,11 @@ def apply_codon(
 
 
 def find_codon_and_mutate(
-    dna_seq: str,
-    orf_start: int,
-    aa_position: int,
-    new_aa: str,
-) -> tuple[str, list[int], str, str]:
+    dna_seq,
+    orf_start,
+    aa_position,
+    new_aa,
+):
     dna_seq = dna_seq.upper()
     codon_start = orf_start + (aa_position - 1) * 3
     original_codon = dna_seq[codon_start: codon_start + 3]

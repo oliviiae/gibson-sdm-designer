@@ -106,7 +106,7 @@ st.markdown("""
 
 # Helpers
 
-def _read_fasta_text(text: str) -> str | None:
+def _read_fasta_text(text):
     try:
         records = list(SeqIO.parse(io.StringIO(text), "fasta"))
     except Exception as exc:
@@ -125,7 +125,7 @@ def _read_fasta_text(text: str) -> str | None:
     return seq
 
 
-def _read_xdna_upload(upload) -> str | None:
+def _read_xdna_upload(upload):
     """Pull the sequence out of an uploaded .xdna file."""
     with tempfile.NamedTemporaryFile(suffix=".xdna", delete=False) as tmp:
         tmp.write(upload.getvalue())
@@ -150,7 +150,7 @@ def _read_xdna_upload(upload) -> str | None:
     return result.sequence
 
 
-def _find_orf_candidates(sequence: str, top_n: int = 8, min_aa: int = 20):
+def _find_orf_candidates(sequence, top_n = 8, min_aa = 20):
     orfs = []
     pos = 0
     while True:
@@ -187,12 +187,12 @@ def _find_orf_candidates(sequence: str, top_n: int = 8, min_aa: int = 20):
     return orfs[:top_n]
 
 
-def _ordinal(n: int) -> str:
+def _ordinal(n):
     suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
     return f"{n}{suffix}"
 
 
-def _neb_tag(enzyme: str | None) -> str:
+def _neb_tag(enzyme):
     if not enzyme:
         return ""
     info = NEB_CATALOG.get(enzyme)
@@ -204,7 +204,7 @@ def _neb_tag(enzyme: str | None) -> str:
     return tag
 
 
-def _badge(passed) -> str:
+def _badge(passed):
     if passed is True:
         return '<span class="badge badge-pass">PASS</span>'
     if passed is False:
@@ -286,17 +286,17 @@ st.write("")
 
 
 def _mark_primer_mutations(
-    oligo_seq: str,
-    is_rc: bool,
-    template_start: int,
-    template_end: int,
-    changed_positions: list[int],
-    silent_range: tuple[int, int, str, str] | None = None,
-) -> str:
+    oligo_seq,
+    is_rc,
+    template_start,
+    template_end,
+    changed_positions,
+    silent_range = None,
+):
     n = len(oligo_seq)
     styles: list[str | None] = [None] * n
 
-    def _mark(abs_pos: int, style: str):
+    def _mark(abs_pos, style):
         if not (template_start <= abs_pos < template_end):
             return
         idx = (template_end - 1 - abs_pos) if is_rc else (abs_pos - template_start)
@@ -331,7 +331,7 @@ def _mark_primer_mutations(
     return "".join(out)
 
 
-def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
+def _bracket_spans(seq, spans):
     out = seq
     for start, end in sorted(spans, key=lambda s: -s[0]):
         out = out[:start] + "[" + out[start:end] + "]" + out[end:]
@@ -339,8 +339,8 @@ def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
 
 
 def _bracket_spans_colored(
-    seq: str, spans: list[tuple[int, int, str, str, str]],
-) -> str:
+    seq, spans,
+):
     out = seq
     for start, end, ochar, cchar, color in sorted(spans, key=lambda s: -s[0]):
         out = (
@@ -352,7 +352,7 @@ def _bracket_spans_colored(
     return out
 
 
-def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
+def _collect_all_cut_sites(result):
     cuts: list[tuple[int | None, str | None]] = []
     if result.primer_A:
         cuts.append((result.primer_A.cut_pos, f"{result.primer_A.enzyme} (primer A)"))
@@ -366,9 +366,9 @@ def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
 
 
 def _render_seq_with_cuts(
-    seq: str, frag_start: int, cuts: list[tuple[int | None, str | None]],
-    unit: str = "this fragment", bg: str = "#fde8e8", fg: str = "#a33232",
-    mutation_ranges: list[tuple[int, int, str, str, str]] | None = None,
+    seq, frag_start, cuts,
+    unit = "this fragment", bg = "#fde8e8", fg = "#a33232",
+    mutation_ranges = None,
 ):
     """Draw seq in monospace with every cut site highlighted where it falls."""
     n = len(seq)
@@ -431,15 +431,15 @@ def _render_seq_with_cuts(
 
 
 def _mark_dna_mutations(
-    dna_window: str,
-    win_start: int,
-    positions: list[int],
-    original_codons: list[str],
-    new_codons: list[str],
-    silent_aa_index: int | None = None,
-    silent_original_codon: str | None = None,
-    silent_new_codon: str | None = None,
-) -> str:
+    dna_window,
+    win_start,
+    positions,
+    original_codons,
+    new_codons,
+    silent_aa_index = None,
+    silent_original_codon = None,
+    silent_new_codon = None,
+):
     n = len(dna_window)
     styles = [None] * n  # None / "codon" / "nt" / "silent_codon" / "silent_nt"
     for i, pos in enumerate(positions):
@@ -489,7 +489,7 @@ def _mark_dna_mutations(
     return "".join(out)
 
 
-def _render_mutated_region(result, aa_flank: int = 15):
+def _render_mutated_region(result, aa_flank = 15):
     if not result.mutated_sequence or not result.mutation_positions:
         return
 

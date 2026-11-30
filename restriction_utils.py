@@ -6,11 +6,11 @@ from Bio.Restriction import RestrictionBatch, Analysis, CommOnly
 from Bio.Seq import Seq
 
 
-def _specified_bases(site: str) -> int:
+def _specified_bases(site):
     return sum(1 for c in site.upper() if c != "N")
 
 
-def _make_batch() -> RestrictionBatch:
+def _make_batch():
     rb = RestrictionBatch(CommOnly)
     return RestrictionBatch(
         [e for e in rb
@@ -22,7 +22,7 @@ def _make_batch() -> RestrictionBatch:
 _BATCH = _make_batch()
 
 
-def _compute_max_flank(batch) -> int:
+def _compute_max_flank(batch):
     max_flank = 0
     for e in batch:
         offset = max(abs(e.fst5), abs(e.fst3))
@@ -33,7 +33,7 @@ def _compute_max_flank(batch) -> int:
 _MAX_ENZYME_FLANK = _compute_max_flank(_BATCH)
 
 
-def scan_sites(seq: str) -> dict[str, list[int]]:
+def scan_sites(seq):
     """Cut positions for every enzyme in the batch, 1-based. Enzymes that don't cut are left out."""
     analysis = Analysis(_BATCH, Seq(seq), linear=True)
     raw = analysis.full()
@@ -43,7 +43,7 @@ def scan_sites(seq: str) -> dict[str, list[int]]:
 _ENZYME_BY_NAME = {str(e): e for e in _BATCH}
 
 
-def count_sites(seq: str, enzyme_name: str) -> list[int]:
+def count_sites(seq, enzyme_name):
     """Cut positions for one named enzyme, 1-based."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
@@ -54,8 +54,8 @@ def count_sites(seq: str, enzyme_name: str) -> list[int]:
 
 
 def predict_gel_bands(
-    seq: str, enzyme_name: str, circular: bool = True,
-) -> list[int]:
+    seq, enzyme_name, circular = True,
+):
     """Fragment sizes you would see on a gel after cutting seq with one enzyme."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
@@ -80,9 +80,9 @@ def predict_gel_bands(
 
 
 def gained_lost_sites(
-    seq_before: str,
-    seq_after: str,
-) -> dict[str, dict[str, list[int]]]:
+    seq_before,
+    seq_after,
+):
     """Compare restriction maps of two sequences."""
     before = scan_sites(seq_before)
     after = scan_sites(seq_after)
@@ -113,7 +113,7 @@ _FWD = _CT.standard_dna_table.forward_table   # codon -> aa
 _STOP = set(_CT.standard_dna_table.stop_codons)
 
 
-def _synonymous_codons(codon: str) -> list[str]:
+def _synonymous_codons(codon):
     codon = codon.upper()
     if codon in _STOP:
         return [codon]
@@ -123,16 +123,16 @@ def _synonymous_codons(codon: str) -> list[str]:
     return [c for c, a in _FWD.items() if a == aa]
 
 
-def _hamming(a: str, b: str) -> int:
+def _hamming(a, b):
     return sum(x != y for x, y in zip(a, b))
 
 
 def find_silent_restriction_sites(
-    seq: str,
-    orf_start: int,
-    window_start: int,
-    window_end: int,
-) -> list[dict]:
+    seq,
+    orf_start,
+    window_start,
+    window_end,
+):
     seq = seq.upper()
     results = []
 
@@ -205,7 +205,7 @@ _METHYL_MOTIFS = {
 _METHYL_MOTIF_LEN = {"Dam (GATC)": 4, "Dcm (CCWGG)": 5}
 
 
-def methylation_overlaps(seq: str, enzyme_name: str, near_start: int, near_end: int) -> list[str]:
+def methylation_overlaps(seq, enzyme_name, near_start, near_end):
     """Which Dam/Dcm methylation motifs overlap this enzyme's sites."""
     enz = _ENZYME_BY_NAME.get(enzyme_name)
     if enz is None:
@@ -233,18 +233,18 @@ _MIN_BAND_SEPARATION = 0.10  # two bands within 10% co-migrate as one
 _MAX_READABLE_BANDS = 12     # beyond this a digest is a smear
 
 
-def _comigrates(band: int, lane: list[int]) -> bool:
+def _comigrates(band, lane):
     near = sum(1 for other in lane
                if abs(other - band) <= _MIN_BAND_SEPARATION * max(other, band))
     return near > 1   # itself, plus at least one other
 
 
 def gel_pattern_change(
-    wt_seq: str,
-    mut_seq: str,
-    enzyme_name: str,
-    circular: bool = True,
-) -> dict:
+    wt_seq,
+    mut_seq,
+    enzyme_name,
+    circular = True,
+):
     from collections import Counter
 
     wt = predict_gel_bands(wt_seq, enzyme_name, circular)

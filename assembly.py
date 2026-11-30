@@ -10,12 +10,12 @@ from Bio.Restriction import RestrictionBatch, Analysis, CommOnly
 # Assembly
 
 def assemble_product(
-    mutated_seq: str,
-    primer_a_start: int,
-    primer_d_end: int,
-    overlap_start: int,
-    overlap_end: int,
-) -> str:
+    mutated_seq,
+    primer_a_start,
+    primer_d_end,
+    overlap_start,
+    overlap_end,
+):
     """Rebuild the assembled product from the two PCR fragments."""
     mutated_seq = mutated_seq.upper()
     overlap_len = overlap_end - overlap_start
@@ -41,7 +41,7 @@ def assemble_product(
 
 # Translation
 
-def translate_orf(seq: str, orf_start: int) -> str:
+def translate_orf(seq, orf_start):
     """Translate the ORF that begins at orf_start (0-based index within seq)."""
     seq = seq.upper()
     if orf_start < 0:
@@ -125,14 +125,14 @@ class VerificationReport:
 
 
 def verify_mutation(
-    original_seq: str,
-    assembled_seq: str,
-    orf_start_in_original: int,
-    orf_start_in_assembled: int,
-    aa_position: int | list[int],
-    original_aa: str | list[str],
-    new_aa: str | list[str],
-) -> MutationCheck:
+    original_seq,
+    assembled_seq,
+    orf_start_in_original,
+    orf_start_in_assembled,
+    aa_position,
+    original_aa,
+    new_aa,
+):
     """Translate both sequences and compare the proteins."""
     positions = list(aa_position) if isinstance(aa_position, (list, tuple)) else [aa_position]
     new_aas   = list(new_aa)      if isinstance(new_aa, (list, tuple))      else [new_aa]
@@ -200,11 +200,11 @@ def verify_mutation(
 
 
 def verify_restriction_site(
-    seq: str,
-    enzyme_name: str,
-    expected_present: bool,
-    compare_seq: str | None = None,
-) -> RestrictionCheck:
+    seq,
+    enzyme_name,
+    expected_present,
+    compare_seq = None,
+):
     """Check the diagnostic enzyme does what the design intended."""
     from Bio.Restriction import AllEnzymes
     seq = seq.upper()
@@ -278,22 +278,22 @@ def verify_restriction_site(
 # Full pipeline
 
 def run_full_verification(
-    original_seq: str,
-    mutated_seq: str,
-    orf_start: int,
-    aa_position: int | list[int],
-    original_aa: str | list[str],
-    new_aa: str | list[str],
-    original_codon: str,
-    new_codon: str,
-    changed_positions: list[int],
+    original_seq,
+    mutated_seq,
+    orf_start,
+    aa_position,
+    original_aa,
+    new_aa,
+    original_codon,
+    new_codon,
+    changed_positions,
     bc,             # PrimerBCResult from primer_bc
     result_a,       # FlankingPrimerResult from primer_ad
     result_d,       # FlankingPrimerResult from primer_ad
-    diagnostic_enzyme: str | None = None,
-    diagnostic_expected_present: bool = True,
-    mutation_label: str | None = None,
-) -> VerificationReport:
+    diagnostic_enzyme = None,
+    diagnostic_expected_present = True,
+    mutation_label = None,
+):
     """Run every Part 6 check and return the report."""
     top_a = result_a.top
     top_d = result_d.top
@@ -379,12 +379,12 @@ def run_full_verification(
 
 # Pretty printer
 
-def print_report(report: VerificationReport) -> None:
+def print_report(report):
     W = 62
     sep  = "─" * W
     dsep = "═" * W
 
-    def _status(passed: bool) -> str:
+    def _status(passed):
         return "PASS ✓" if passed else "FAIL ✗"
 
     print(f"\n{'═'*W}")

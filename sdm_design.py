@@ -20,7 +20,7 @@ from restriction_utils import scan_sites
 # Argument parsing
 # ---------------------------------------------------------------------------
 
-def _build_parser() -> argparse.ArgumentParser:
+def _build_parser():
     p = argparse.ArgumentParser(
         prog="sdm_design.py",
         description="Design Gibson primers for a point mutation.",
@@ -104,7 +104,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _resolve_mutations(args: argparse.Namespace) -> list[tuple[str, int, str]]:
+def _resolve_mutations(args):
     if args.mutation:
         try:
             return parse_mutation_labels(args.mutation)
@@ -120,7 +120,7 @@ def _resolve_mutations(args: argparse.Namespace) -> list[tuple[str, int, str]]:
     )
 
 
-def _read_fasta(path: str) -> str:
+def _read_fasta(path):
     """Read the first record from a FASTA file. Exits on any error."""
     try:
         records = list(SeqIO.parse(path, "fasta"))
@@ -150,7 +150,7 @@ def _read_fasta(path: str) -> str:
     return seq
 
 
-def _read_xdna(path: str) -> str:
+def _read_xdna(path):
     """Read a .xdna file using the heuristic DNA-run extractor. Exits on error."""
     from xdna_utils import read_xdna_sequence, print_verification
 
@@ -169,7 +169,7 @@ def _read_xdna(path: str) -> str:
     return result.sequence
 
 
-def _read_sequence_file(path: str) -> str:
+def _read_sequence_file(path):
     if path.lower().endswith(".xdna"):
         return _read_xdna(path)
     return _read_fasta(path)
@@ -185,7 +185,7 @@ def _hr(char="─"):
     return char * W
 
 
-def _print_candidates(label: str, res, show_all: bool):
+def _print_candidates(label, res, show_all):
     cands = res.candidates
     if not cands:
         print(f"  No unique sites found in window [{res.window_start},{res.window_end}).")
@@ -203,8 +203,8 @@ def _print_candidates(label: str, res, show_all: bool):
 
 
 def _print_seq_with_cuts(
-    seq: str, frag_start: int, cuts: list, unit: str = "this fragment",
-    mutation_ranges: list[tuple[int, int, str]] | None = None,
+    seq, frag_start, cuts, unit = "this fragment",
+    mutation_ranges = None,
 ):
     """Print seq with a caret marking each restriction enzyme's cut position."""
     print(f"      {seq}")
@@ -238,7 +238,7 @@ def _print_seq_with_cuts(
             print(f"      {' ' * rel}└─ {label} (nt {rel} in {unit})")
 
 
-def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
+def _collect_all_cut_sites(result):
     cuts: list[tuple[int | None, str | None]] = []
     if result.primer_A:
         cuts.append((result.primer_A.cut_pos, f"{result.primer_A.enzyme} (primer A)"))
@@ -251,14 +251,14 @@ def _collect_all_cut_sites(result) -> list[tuple[int | None, str | None]]:
     return cuts
 
 
-def _bracket_spans(seq: str, spans: list[tuple[int, int]]) -> str:
+def _bracket_spans(seq, spans):
     out = seq
     for start, end in sorted(spans, key=lambda s: -s[0]):
         out = out[:start] + "[" + out[start:end] + "]" + out[end:]
     return out
 
 
-def _bracket_spans_styled(seq: str, spans: list[tuple[int, int, str, str]]) -> str:
+def _bracket_spans_styled(seq, spans):
     out = seq
     for start, end, ochar, cchar in sorted(spans, key=lambda s: -s[0]):
         out = out[:start] + ochar + out[start:end] + cchar + out[end:]
@@ -266,13 +266,13 @@ def _bracket_spans_styled(seq: str, spans: list[tuple[int, int, str, str]]) -> s
 
 
 def _mark_primer_mutations(
-    oligo_seq: str,
-    is_rc: bool,
-    template_start: int,
-    template_end: int,
-    changed_positions: list[int],
-    silent_range: tuple[int, int, str, str] | None = None,
-) -> str:
+    oligo_seq,
+    is_rc,
+    template_start,
+    template_end,
+    changed_positions,
+    silent_range = None,
+):
     spans = []
     for pos in changed_positions:
         if template_start <= pos < template_end:
@@ -289,7 +289,7 @@ def _mark_primer_mutations(
     return _bracket_spans_styled(oligo_seq, spans)
 
 
-def _print_mutated_region(result, aa_flank: int = 15):
+def _print_mutated_region(result, aa_flank = 15):
     if not result.mutated_sequence or not result.mutation_positions:
         return
 
@@ -347,7 +347,7 @@ def _print_mutated_region(result, aa_flank: int = 15):
     print(f"    Protein     {_bracket_spans_styled(protein_window, residue_spans)}")
 
 
-def _print_formatted(result, show_all_candidates: bool):
+def _print_formatted(result, show_all_candidates):
     print()
     print(_hr("═"))
     print(f"  Gibson Primer Designer - {result.mutation_label}")
@@ -593,10 +593,10 @@ def _print_formatted(result, show_all_candidates: bool):
 # ---------------------------------------------------------------------------
 
 def _find_all_orfs(
-    sequence: str,
-    top_n: int = 5,
-    min_aa: int = 20,
-) -> list[tuple[int, int]]:
+    sequence,
+    top_n = 5,
+    min_aa = 20,
+):
     from Bio.Seq import Seq as _Seq
     orfs = []
     pos = 0
@@ -618,7 +618,7 @@ def _find_all_orfs(
     return orfs[:top_n]
 
 
-def _resolve_orf_start(sequence: str, args: argparse.Namespace) -> int:
+def _resolve_orf_start(sequence, args):
     """Resolve the 0-based ORF start to use for the whole run."""
     if args.orf_start is not None:
         return args.orf_start
@@ -698,7 +698,7 @@ class _Tee:
 # Main
 # ---------------------------------------------------------------------------
 
-def main(argv: list[str] | None = None):
+def main(argv = None):
     parser = _build_parser()
     args = parser.parse_args(argv)
 

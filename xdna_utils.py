@@ -22,7 +22,7 @@ class XdnaReadResult:
     candidate_runs_found: int  # how many DNA-like runs were in the file total
 
 
-def read_xdna_sequence(path: str, min_run_len: int = 30) -> XdnaReadResult:
+def read_xdna_sequence(path, min_run_len = 30):
     """Pull the sequence out of a .xdna file: the longest run of DNA characters in the raw bytes."""
     with open(path, "rb") as f:
         data = f.read()
@@ -70,7 +70,7 @@ def read_xdna_sequence(path: str, min_run_len: int = 30) -> XdnaReadResult:
     )
 
 
-def print_verification(result: XdnaReadResult, path: str) -> None:
+def print_verification(result, path):
     """Print a human-checkable summary so the user can confirm before trusting the result."""
     print(f"\n  ⚠  Reading .xdna file: {path}")
     print(f"  This format has no public spec - please verify the numbers below")

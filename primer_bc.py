@@ -32,16 +32,16 @@ class PrimerBCResult:
 
     mutation_in_overlap: bool = True
 def find_bc_overlap(
-    seq: str,
-    search_from: int,
-    must_cover: int | None = None,
-    must_cover_from: int | None = None,
-    min_len: int = 16,
-    tm_range: tuple[float, float] = (48.0, 54.0),
-    max_search: int = 120,
-    max_start_shift: int = 40,
-    c_end: int | None = None,
-) -> tuple[str, int, int, float, float]:
+    seq,
+    search_from,
+    must_cover = None,
+    must_cover_from = None,
+    min_len = 16,
+    tm_range = (48.0, 54.0),
+    max_search = 120,
+    max_start_shift = 40,
+    c_end = None,
+):
     """Find the overlap shared by primers B and C."""
     seq = seq.upper()
     tm_lo, tm_hi = tm_range
@@ -89,12 +89,12 @@ def find_bc_overlap(
 
 
 def design_bc_primers(
-    mutated_seq: str,
-    changed_positions: list[int],
-    tm_range: tuple[float, float] = (48.0, 54.0),
-    min_overlap: int = 16,
-    original_seq: str | None = None,
-) -> PrimerBCResult:
+    mutated_seq,
+    changed_positions,
+    tm_range = (48.0, 54.0),
+    min_overlap = 16,
+    original_seq = None,
+):
     """Design primers B and C."""
     mutated_seq = mutated_seq.upper()
     first_mut = min(changed_positions)

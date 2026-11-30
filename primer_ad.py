@@ -9,7 +9,7 @@ from tm_utils import simple_tm, walk_to_tm
 
 # Same enzyme set as Part 3.
 
-def _make_batch() -> RestrictionBatch:
+def _make_batch():
     rb = RestrictionBatch(CommOnly)
     return RestrictionBatch([e for e in rb if 6 <= len(e.site) <= 8])
 
@@ -42,17 +42,17 @@ class FlankingPrimerResult:
     candidates: list[CandidateSite] = field(default_factory=list)
 
     @property
-    def top(self) -> CandidateSite | None:
+    def top(self):
         return self.candidates[0] if self.candidates else None
 
 
 # Core functions
 
 def find_unique_sites_in_window(
-    full_seq: str,
-    window_start: int,
-    window_end: int,
-) -> dict[str, list[int]]:
+    full_seq,
+    window_start,
+    window_end,
+):
     """Enzymes that cut full_seq exactly once, with that cut landing inside the window."""
     full_seq = full_seq.upper()
     analysis = Analysis(_BATCH, Seq(full_seq), linear=True)
@@ -71,14 +71,14 @@ def find_unique_sites_in_window(
 
 
 def design_flanking_primer(
-    seq: str,
-    cut_pos: int,
-    direction: int,
-    tm_range: tuple[float, float] = (48.0, 54.0),
-    min_len: int = 16,
-    max_len: int = 100,
-    extended_tm_max: float = 56.0,
-) -> tuple[str, int, int, float, bool]:
+    seq,
+    cut_pos,
+    direction,
+    tm_range = (48.0, 54.0),
+    min_len = 16,
+    max_len = 100,
+    extended_tm_max = 56.0,
+):
     """Design a flanking primer starting at a restriction cut and walking in towards the mutation."""
     tm_lo, tm_hi = tm_range
     extended_candidate = None
@@ -157,7 +157,7 @@ NEB_CATALOG: dict[str, dict] = {
 }
 
 
-def print_neb_table() -> None:
+def print_neb_table():
     """Print NEB availability table for all preferred enzymes."""
     print(f"\n{'Enzyme':<10} {'NEB Cat#':<10} {'HF version':<12} Notes")
     print(f"{'-'*10} {'-'*10} {'-'*12} {'-'*50}")
@@ -174,10 +174,10 @@ def print_neb_table() -> None:
 
 
 def rank_candidates(
-    candidates: list[CandidateSite],
-    target_tm: float = 51.0,
-    preferred: list[str] | None = None,
-) -> list[CandidateSite]:
+    candidates,
+    target_tm = 51.0,
+    preferred = None,
+):
     """Sort candidates, best first."""
     pref = _PREF_RANK if preferred is None else {e: i for i, e in enumerate(preferred)}
     pref_default = len(pref)
@@ -188,15 +188,15 @@ def rank_candidates(
 
 
 def design_ad_primers(
-    full_seq: str,
-    b_start: int,
-    c_end: int,
-    tm_range: tuple[float, float] = (48.0, 54.0),
-    window_bp: tuple[int, int] = (700, 1000),
-    min_len: int = 16,
-    target_tm: float = 51.0,
-    preferred: list[str] | None = None,
-) -> tuple[FlankingPrimerResult, FlankingPrimerResult]:
+    full_seq,
+    b_start,
+    c_end,
+    tm_range = (48.0, 54.0),
+    window_bp = (700, 1000),
+    min_len = 16,
+    target_tm = 51.0,
+    preferred = None,
+):
     """Design primer A upstream of B and primer D downstream of C."""
     full_seq = full_seq.upper()
     near, far = window_bp
@@ -210,11 +210,11 @@ def design_ad_primers(
     d_win_end   = min(len(full_seq), c_end + far)
 
     def _build_candidates(
-        window_start: int,
-        window_end: int,
-        direction: int,
-        label: str,
-    ) -> FlankingPrimerResult:
+        window_start,
+        window_end,
+        direction,
+        label,
+    ):
         sites = find_unique_sites_in_window(full_seq, window_start, window_end)
         cands: list[CandidateSite] = []
         for enz_name, positions in sites.items():

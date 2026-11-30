@@ -67,7 +67,7 @@ def test_diagnostic_widening_triggers_and_finds_site():
     print(f"  Diagnostic: {r.diagnostic}")
     print(f"  Warnings: {r.warnings}")
     if r.diagnostic is not None and r.diagnostic.source == "silent_mutation":
-        widen_warnings = [w for w in r.warnings if "required widening" in w]
+        widen_warnings = [w for w in r.warnings if "had to widen" in w]
         assert widen_warnings, "Expected a widening warning since flank started at 0"
         print(f"  Widening warning present: {widen_warnings[0][:80]}  PASS")
     else:

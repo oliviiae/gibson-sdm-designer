@@ -1,20 +1,20 @@
 """Part 2: Tm and primer boundaries."""
 
 
-def simple_tm(seq: str) -> float:
+def simple_tm(seq):
     """Wallace rule: 4C per G or C, 2C per A or T."""
     seq = seq.upper()
     return sum(4 if b in "GC" else 2 for b in seq if b in "ACGT")
 
 
 def walk_to_tm(
-    seq: str,
-    anchor_pos: int,
-    direction: int,
-    tm_range: tuple[float, float] = (48.0, 54.0),
-    must_end_gc: bool = True,
-    max_len: int = 60,
-) -> tuple[str, int, int, float]:
+    seq,
+    anchor_pos,
+    direction,
+    tm_range = (48.0, 54.0),
+    must_end_gc = True,
+    max_len = 60,
+):
     seq = seq.upper()
     tm_lo, tm_hi = tm_range
 
