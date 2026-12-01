@@ -8,7 +8,3 @@ To run locally:
 pip install -r requirements.txt
 streamlit run app.py
 ```
-
-## Notes
-
-I wrote this project with help from Claude Code (an AI coding assistant), which I used for code, refactoring and comments. I reviewed and tested the results.
